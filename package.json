@@ -1,0 +1,31 @@
+{
+  "name": "aos-companion",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Age of Sigmar companion app: rules, list builder, battle tracker, damage calculator.",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "data:fetch": "node scripts/fetch-data.mjs",
+    "data:build": "npm run build -w @aos/aos-data",
+    "data": "npm run data:fetch && npm run data:build",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "prettier": "^3.4.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

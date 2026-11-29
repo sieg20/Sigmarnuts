@@ -1,0 +1,80 @@
+# Roadmap
+
+Each phase ships something usable and depends only on earlier phases. Tick items as they land and
+log details in `docs/PROGRESS.md`.
+
+Platform: web app first (installable PWA, offline). App-store builds later via Capacitor.
+Everything works on the device without an account until Phase 4.
+
+## Phase 0: Foundation and data pipeline
+
+- [x] Monorepo (npm workspaces), TypeScript strict, Prettier, Vitest, GitHub Actions CI
+- [x] Fetch upstream data at a pinned commit (`npm run data:fetch`)
+- [x] Generic BattleScribe parser + id/link resolver (`packages/bsdata`)
+- [x] AoS data model as zod schema (`packages/aos-data/src/schema.ts`)
+- [x] Extract armies: factions + Armies of Renown, units (stats, weapons, abilities, models,
+      keywords, points, base sizes), battle traits, formations, enhancements, lores, manifestations
+- [x] Tag abilities with phase / player / frequency / reaction (for Battle View)
+- [x] Integration tests with spot checks against known warscrolls
+- [ ] Core rules extraction from the game system file: universal abilities, keyword glossary
+      (Ward, Fly...), battle tactic cards
+- [ ] Regiments of Renown extraction
+- [ ] Regiment options per hero (for display; full legality is Phase 2)
+- [ ] Data-update diff script (what changed between two pinned commits)
+
+## Phase 1: Rules browser
+
+- [ ] Next.js app shell, design system (Tailwind + Radix), light/dark, real desktop layout
+- [ ] Faction index by Grand Alliance; faction pages (units by role, traits, formations, lores,
+      enhancements, Armies of Renown)
+- [ ] Pre-rendered warscroll pages; keyword hover tooltips linking to core rules
+- [ ] Ctrl+K search (fuzzy, keyword filters)
+- [ ] PWA offline caching
+- **Done when:** every warscroll has its own fast page and search works offline
+
+## Phase 2: List builder
+
+- [ ] Legality engine: evaluate BattleScribe constraints/modifiers/conditions generically
+      (regiment options, leaders, points cap, unique, enhancement limits, RoR, AoR, Legends),
+      with readable error messages
+- [ ] Builder UI: regiments, drag-and-drop, warscroll preview beside the list, undo/redo
+- [ ] Lists, folders, tags saved on the device (IndexedDB)
+- [ ] Import/export: official Warhammer app text format, New Recruit text, PDF/print,
+      server-free share links
+- **Done when:** a legal 2000-pt list can be built for any faction and the official app's text
+  format round-trips
+
+## Phase 3: Damage calculator
+
+- [ ] Exact dice maths with simulation fallback, in a Web Worker
+- [ ] Auto-applied abilities: crit variants, Ward, rerolls, ±1 modifiers, Champion, charge bonuses
+- [ ] Unit vs unit, list vs list heatmaps, "what does it take to kill X?"
+- **Done when:** matches Sigdex on a set of reference matchups
+
+## Phase 4: Accounts and sync
+
+- [ ] Supabase auth, synced lists, version history
+- [ ] Share links with preview image cards, list diff
+- [ ] Alerts when a data update changes a list's points
+
+## Phase 5: Battle companion
+
+- [ ] Turn/phase engine showing abilities usable now for both players, incl. opponent reactions
+- [ ] Wound tracking, once-per-battle tracking, command points, battleplan objectives
+- [ ] Free score tracker
+- [ ] Live games synced between two phones, chess clock, tablet layout, keep-awake
+- [ ] Game history and stats
+
+## Phase 6: Collection and hobby
+
+- [ ] Model inventory, painting status, "what can I build from what I own", wishlist cost
+
+## Phase 7: Campaigns and community
+
+- [ ] Path to Glory manager (rosters, glory points, injuries, territory map)
+- [ ] Clubs/leagues, meta stats
+
+## Phase 8: AI assistant and app stores
+
+- [ ] Rules assistant citing the rule used; list from screenshot
+- [ ] Capacitor store builds, translations

@@ -1,0 +1,143 @@
+/**
+ * Integration tests against the real upstream data (pinned in data-source.json).
+ * Skipped when the data has not been fetched (`npm run data:fetch`).
+ *
+ * Expected values were checked against sigdex.io and the published warscrolls on 2026-11-30.
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { Dataset } from '@aos/bsdata';
+import { extractAll } from '../src/extract/index.ts';
+import { Army, Manifest } from '../src/schema.ts';
+
+const repoRoot = resolve(import.meta.dirname, '../../..');
+const source = JSON.parse(readFileSync(join(repoRoot, 'data-source.json'), 'utf8'));
+const dataDir = join(repoRoot, source.dir);
+const hasData = existsSync(dataDir);
+
+describe.skipIf(!hasData)('extractAll (real data)', () => {
+  let armies: Army[];
+  let manifest: Manifest;
+  const army = (slug: string) => {
+    const a = armies.find((x) => x.slug === slug);
+    if (!a) throw new Error(`army ${slug} not found`);
+    return a;
+  };
+  const unit = (armySlug: string, name: string) => {
+    const u = army(armySlug).units.find((x) => x.name === name);
+    if (!u) throw new Error(`unit ${name} not found in ${armySlug}`);
+    return u;
+  };
+
+  beforeAll(() => {
+    const ds = Dataset.fromDirectory(dataDir);
+    ({ armies, manifest } = extractAll(ds, { dataRepo: source.repo, dataCommit: 'test' }));
+  });
+
+  it('produces schema-valid output with no warnings', () => {
+    for (const a of armies) expect(() => Army.parse(a)).not.toThrow();
+    expect(() => Manifest.parse(manifest)).not.toThrow();
+    expect(manifest.warnings).toEqual([]);
+  });
+
+  it('finds all 27 base factions', () => {
+    const factions = armies.filter((a) => a.kind === 'faction');
+    expect(factions).toHaveLength(27);
+    for (const f of factions) {
+      expect(f.units.length, f.name).toBeGreaterThan(5);
+      expect(f.battleTraits.length, f.name).toBeGreaterThan(0);
+      expect(f.grandAlliance, f.name).toBeDefined();
+    }
+  });
+
+  it('gives every army units and a parent for Armies of Renown', () => {
+    const slugs = new Set(armies.map((a) => a.slug));
+    for (const a of armies) {
+      expect(a.units.length, a.name).toBeGreaterThan(0);
+      if (a.kind === 'armyOfRenown') expect(slugs.has(a.parent!), a.name).toBe(true);
+    }
+  });
+
+  it('gives every unit stats, a slug and (unless terrain/manifestation) a weapon', () => {
+    for (const a of armies) {
+      const slugs = new Set<string>();
+      for (const u of a.units) {
+        expect(u.slug, `${a.slug}/${u.name}`).toMatch(/^[a-z0-9-]+$/);
+        expect(slugs.has(u.slug), `duplicate slug ${a.slug}/${u.slug}`).toBe(false);
+        slugs.add(u.slug);
+        if (u.role !== 'FACTION TERRAIN')
+          expect(u.stats.health, `${a.slug}/${u.name}`).toBeTruthy();
+        if (!['FACTION TERRAIN', 'MANIFESTATION'].includes(u.role))
+          expect(u.weapons.length, `${a.slug}/${u.name}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('extracts Gardus Steel Soul like the published warscroll', () => {
+    const g = unit('stormcast-eternals', 'Gardus Steel Soul');
+    expect(g).toMatchObject({
+      points: 160,
+      role: 'HERO',
+      unique: true,
+      ward: '5+',
+      legends: false,
+      stats: { move: '5"', health: '6', save: '3+', control: '2' },
+      unitSize: 1,
+      models: [{ name: 'Gardus Steel Soul', min: 1, max: 1, baseSize: '50mm' }],
+    });
+    expect(g.weapons).toEqual([
+      expect.objectContaining({
+        name: 'Sigmarite Runeblade and Warhammer',
+        type: 'melee',
+        attacks: '5',
+        hit: '3+',
+        wound: '3+',
+        rend: '1',
+        damage: '2',
+        abilities: ['Crit (Auto-wound)'],
+      }),
+    ]);
+    expect(g.abilities.map((a) => a.name)).toEqual(['Aura of Purity', 'Saintly Assault']);
+    expect(g.abilities[1]!.timing).toMatchObject({
+      phase: 'charge',
+      player: 'you',
+      frequency: 'oncePerBattle',
+    });
+  });
+
+  it('flags Legends units and keeps wizard levels', () => {
+    const astreia = unit('stormcast-eternals', 'Astreia Solbright');
+    expect(astreia.legends).toBe(true);
+    expect(astreia.wizard).toBe(1);
+    expect(unit('stormcast-eternals', 'Liberators')).toMatchObject({ points: 90, unitSize: 5 });
+  });
+
+  it('extracts faction rules: traits, formations, enhancements, lores', () => {
+    const sce = army('stormcast-eternals');
+    expect(sce.battleTraits.map((a) => a.name)).toContain('Scions of the Storm');
+    expect(new Set(sce.battleTraits.map((a) => a.id)).size).toBe(sce.battleTraits.length);
+    expect(sce.formations.map((f) => f.name)).toContain('Thunderhead Host');
+    const traits = sce.enhancements.find((t) => t.name === 'Heroic Traits')!;
+    const azyr = traits.groups.find((g) => g.name === 'Aspects of Azyr')!;
+    expect(azyr.options.map((o) => o.name)).toEqual([
+      'Staunch Defender',
+      'Envoy of the Heavens',
+      'Shock and Awe',
+    ]);
+    expect(azyr.options.every((o) => !o.conditional)).toBe(true);
+    expect(sce.spellLores.map((l) => l.name)).toEqual(['Lore of the Storm']);
+    expect(sce.manifestationLores[0]!.manifestations).toContain('Everblaze Comet');
+    expect(sce.units.some((u) => u.name === 'Everblaze Comet' && u.role === 'MANIFESTATION')).toBe(
+      true,
+    );
+  });
+
+  it('pulls imported content into Armies of Renown (Big Waaagh!)', () => {
+    const bw = army('ironjawz-big-waaagh');
+    expect(bw.kind).toBe('armyOfRenown');
+    expect(bw.parent).toBe('ironjawz');
+    expect(bw.units.length).toBeGreaterThan(20);
+    expect(bw.battleTraits.length).toBeGreaterThan(0);
+  });
+});

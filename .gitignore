@@ -1,0 +1,15 @@
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+
+# Upstream BattleScribe data (fetched by `npm run data:fetch`)
+.data-cache/
+
+# Generated app data (built by `npm run data:build`)
+packages/aos-data/generated/
+
+.env*
+!.env.example
+.DS_Store
+Thumbs.db

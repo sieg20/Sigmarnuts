@@ -1,0 +1,4 @@
+.data-cache/
+packages/aos-data/generated/
+node_modules/
+dist/

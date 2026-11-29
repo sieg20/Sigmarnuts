@@ -1,0 +1,15 @@
+{
+  "name": "@aos/bsdata",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Generic BattleScribe (.gst/.cat) XML parser and link resolver. Game-agnostic.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "fast-xml-parser": "^4.5.1"
+  }
+}
