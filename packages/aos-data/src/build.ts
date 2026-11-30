@@ -7,6 +7,8 @@
  * Writes packages/aos-data/generated/
  *          manifest.json          list of armies + data version + warnings
  *          armies/<slug>.json     one file per faction / Army of Renown
+ *          core.json              battle packs, keyword abilities, glossary, battle tactics,
+ *                                 universal manifestations, Regiments of Renown
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -14,7 +16,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Dataset } from '@aos/bsdata';
 import { extractAll } from './extract/index.ts';
-import { Army, Manifest } from './schema.ts';
+import { Army, Core, Manifest } from './schema.ts';
 
 const pkgRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = resolve(pkgRoot, '../..');
@@ -40,13 +42,14 @@ if (!source.commit.startsWith(head) && !head.startsWith(source.commit)) {
 
 const t0 = Date.now();
 const ds = Dataset.fromDirectory(dataDir);
-const { armies, manifest } = extractAll(ds, {
+const { armies, core, manifest } = extractAll(ds, {
   dataRepo: source.repo,
   dataCommit: head,
 });
 
 // Validate everything before writing anything.
 for (const army of armies) Army.parse(army);
+Core.parse(core);
 Manifest.parse(manifest);
 
 rmSync(outDir, { recursive: true, force: true });
@@ -54,6 +57,7 @@ mkdirSync(join(outDir, 'armies'), { recursive: true });
 for (const army of armies) {
   writeFileSync(join(outDir, 'armies', `${army.slug}.json`), JSON.stringify(army));
 }
+writeFileSync(join(outDir, 'core.json'), JSON.stringify(core));
 writeFileSync(join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2));
 
 const units = armies.reduce((n, a) => n + a.units.length, 0);

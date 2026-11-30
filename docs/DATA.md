@@ -65,13 +65,64 @@ ability profiles and optional `pts` costs. Restrictions are a hidden rule
 "Enhancement Restrictions" (e.g. "**^^Hero^^** only"). Seasonal tables (Aqshian Artefacts,
 Thyrian Wonders, Hallmarks of Hel's Claw...) are hidden by default.
 
+## Regiment options
+
+Not stored as text lists. The `Regiment` force entry (`376a-…`) is generic (Regimental Leader
+min/max 1, unit cap 4, or 5 with the General). Options come from the **leader's own entry**:
+
+- A modifier group on the hero (link or target) gated by `condition self instanceOf
+<Regimental Leader>` contains modifiers like
+  `affects="self.entries.recursive.<X>" field="category" scope="force" type="add"
+value="<Regimental Option | Regimental Hero>"`. `<X>` is a category id (e.g. WARRIOR CHAMBER,
+  or a builder category like `Stormcast Exemplar`) or a **unit's entry-link id** in the faction
+  catalogue (e.g. Gryph-hounds).
+- The "0-N" limit is `<X>`'s own `scope="force"` max constraint: base value (-1 = any), or the
+  value a `set` modifier gives it when its conditions mention this leader's link id/entry id.
+- Category ids are looked up by name in the `.gst`: `Regimental Leader`, `Regimental Option`,
+  `Regimental Hero`.
+
+Implemented for display in `packages/aos-data/src/extract/regiments.ts` (497 of 515 faction
+heroes covered). The rest are custom "Anvil of Apotheosis" heroes (options in hidden rules
+text), Legends units, and special characters (Gotrek, the Shadow Queen, Lorai).
+
+## Core content (game system + shared catalogues)
+
+- **Keyword abilities**: `.gst` `categoryEntries` with `infoLinks` to `sharedProfiles`
+  (HERO → Guarded Hero; WARD (6+..3+) → Ward Save; FLY → Fly). Shared profiles with no keyword:
+  Beast, Activate Place of Power (two variants with the same name).
+- **Glossary**: `.gst` `sharedRules`: weapon abilities (Crit (2 Hits/Auto-wound/Mortal),
+  Anti-X, Charge (+1 Damage), Companion, Shoot In Combat) and terrain rules (Cover,
+  Impassable, Obscuring (two hidden copies), Place of Power, Unstable).
+- **Battle packs**: `.gst` force entries with cost `Force Category - GHB` = 1 (matched play) or
+  `Force Category - PTG` = 1 (Path to Glory).
+- **Battle tactic cards**: `.gst` root entry `Battle Tactic Cards` → two groups (GHB 2025-26 and
+  2026-27, told apart by battle-pack force ids in their `hidden` modifiers) → entries with a
+  `Battle Tactic Card` profile; characteristics Affray/Strike/Domination as "Title:\nText".
+- **Universal manifestation lores**: `Lores.cat` shared group `Manifestation Lores`; the
+  manifestation warscrolls are `.gst` `sharedSelectionEntries` of `type="unit"`.
+- **Not in the data:** the universal core abilities (Rally, All-out Attack/Defence, Redeploy,
+  Counter-charge, Covering Fire, At the Double, Power Through...). We must write these
+  ourselves (paraphrased, not copied) for Battle View.
+
+## Regiments of Renown
+
+- `.gst` has one `forceEntry` per RoR (`hidden="true"`; name, `pts` cost). Battle-pack forces
+  `forceEntryLink` to all of them. Several "RoR-like" forces are seasonal extras: Regiment of
+  Ghyran (Ghyranite units), Realmstone Innovator / Warped Saboteur / Sinister Nullifier /
+  Weird-Crafta, Heroes of the Jade Abbey [LEGENDS].
+- `Regiments of Renown.cat`: a `sharedSelectionEntry` "Regiment of Renown: <name>" holds the
+  RoR's abilities (unhidden by `condition childId=<force id> scope="force"`). Root `entryLinks`
+  are the units: each has min/max `scope="force"` constraints of 0 and a modifier group gated
+  on `<force id>` that sets them to the unit count.
+- **Which factions may take an RoR is not easy to read off** (the force entries are only
+  unhidden when the primary catalogue is the RoR catalogue). Left for the Phase 2 engine.
+
 ## Legality (Phase 2 notes)
 
-Regiment options are **not** stored as text lists. They're expressed via categories +
-constraints in the `Regiment` force entry and `modifier field="category" type="add"` on units
-(e.g. Gardus adds the `Stormcast Exemplar` category in certain contexts). Conditions use
-scopes `self`, `parent`, `ancestor`, `force`, `roster`, `primary-catalogue`, `root-entry`, plus
-newer `localConditionGroups` and `repeats`. Evaluate generically.
+Conditions use scopes `self`, `parent`, `ancestor`, `force`, `roster`, `primary-catalogue`,
+`root-entry`, plus newer `localConditionGroups` and `repeats`. Modifier `affects` takes
+`self.entries.recursive[.<id>]`, `profiles.Unit`, `profiles.Melee Weapon`. Constraints can be
+`automatic="true"`. Evaluate generically.
 
 Cost types: `points` (pts), plus hidden `Destiny Points`, `Force Category - PTG`,
 `Force Category - GHB` (used as flags in conditions, e.g. `childId="any" field="<costTypeId>"`).

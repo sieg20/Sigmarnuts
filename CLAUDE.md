@@ -26,6 +26,7 @@ At the end of every working session (or when stopping mid-task):
 npm install            # once
 npm run data:fetch     # clone/update upstream data at the pinned commit (data-source.json)
 npm run data:build     # parse it -> packages/aos-data/generated/ (gitignored)
+npm run data:diff -- <oldRef> [newRef]   # what changed between two upstream commits
 npm test               # vitest (integration tests need the fetched data)
 npm run typecheck      # tsc -b
 npm run format         # prettier

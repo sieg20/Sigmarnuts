@@ -2,6 +2,7 @@ import type { Catalogue, Dataset, Profile, ResolvedEntry, SelectionEntry } from 
 import type { Ability, Army, GrandAlliance, Option, OptionTable, Unit } from '../schema.ts';
 import { cleanName, slugify } from '../text.ts';
 import { isAbilityProfile, toAbility } from './abilities.ts';
+import { RegimentOptionResolver } from './regiments.ts';
 import { extractUnit } from './units.ts';
 
 /** Shared groups that belong to Path to Glory or are handled elsewhere. */
@@ -24,9 +25,9 @@ export interface ExtractContext {
   warnings: string[];
 }
 
-type Entryish = SelectionEntry | ResolvedEntry;
+export type Entryish = SelectionEntry | ResolvedEntry;
 
-function pts(e: Entryish): number | undefined {
+export function pts(e: Entryish): number | undefined {
   return e.costs.find((c) => c.typeId === 'points')?.value;
 }
 
@@ -34,7 +35,7 @@ function pts(e: Entryish): number | undefined {
  * Collect every ability profile beneath an entry (inline children, groups and links), stopping at
  * unit entries, which are reported separately (e.g. manifestations summoned by a lore).
  */
-function collectDeep(
+export function collectDeep(
   ctx: ExtractContext,
   fileId: string,
   root: Entryish,
@@ -73,7 +74,7 @@ function restrictionsOf(e: Entryish): string | undefined {
   return e.rules.find((r) => /restriction/i.test(r.name))?.description || undefined;
 }
 
-function toOption(
+export function toOption(
   ctx: ExtractContext,
   fileId: string,
   e: Entryish,
@@ -193,8 +194,13 @@ export function extractArmy(ctx: ExtractContext, cat: Catalogue, parentSlug?: st
     units.push(extractUnit(ds, cat.id, e));
   };
 
+  const regiments = new RegimentOptionResolver(ds, cat, sources);
   for (const e of roots) {
-    if (e.kind === 'selectionEntry' && (e as SelectionEntry).type === 'unit') addUnit(e);
+    if (e.kind !== 'selectionEntry' || (e as SelectionEntry).type !== 'unit') continue;
+    if (unitIds.has(e.id)) continue;
+    addUnit(e);
+    const unit = units[units.length - 1]!;
+    if (unit.keywords.includes('HERO')) unit.regimentOptions = regiments.optionsFor(e);
   }
 
   const battleTraits: Ability[] = [];

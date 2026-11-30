@@ -1,7 +1,8 @@
 import type { Dataset } from '@aos/bsdata';
-import { SCHEMA_VERSION, type Army, type Manifest } from '../schema.ts';
+import { SCHEMA_VERSION, type Army, type Core, type Manifest } from '../schema.ts';
 import { cleanName, slugify } from '../text.ts';
 import { extractArmy, type ExtractContext } from './armies.ts';
+import { extractCore } from './core.ts';
 
 /** Catalogues that are not armies a player picks (shared content). */
 const NON_ARMY = [/Regiments of Renown/i];
@@ -10,7 +11,7 @@ const NON_ARMY = [/Regiments of Renown/i];
 export function extractAll(
   ds: Dataset,
   meta: { dataRepo: string; dataCommit: string },
-): { armies: Army[]; manifest: Manifest } {
+): { armies: Army[]; core: Core; manifest: Manifest } {
   const ctx: ExtractContext = { ds, warnings: [] };
   const playable = ds.catalogues
     .filter((c) => !c.library && !NON_ARMY.some((re) => re.test(c.name)))
@@ -33,6 +34,8 @@ export function extractAll(
     }
   }
 
+  const core = extractCore(ctx, armies);
+
   const manifest: Manifest = {
     schemaVersion: SCHEMA_VERSION,
     dataRepo: meta.dataRepo,
@@ -51,5 +54,5 @@ export function extractAll(
     })),
     warnings: ctx.warnings,
   };
-  return { armies, manifest };
+  return { armies, core, manifest };
 }

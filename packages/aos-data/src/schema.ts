@@ -100,6 +100,17 @@ export const UnitStats = z.object({
   banishment: z.string().optional(),
 });
 
+export const RegimentOption = z.object({
+  /** A keyword ("WARRIOR CHAMBER"), builder category ("Stormcast Exemplar") or unit name ("Gryph-hounds"). */
+  name: z.string(),
+  kind: z.enum(['keyword', 'unit']),
+  /** "hero": fills the extra hero slot; "option": a regular regiment option. */
+  slot: z.enum(['option', 'hero']),
+  /** Max number in the regiment; absent = any number ("Any WARRIOR CHAMBER"). */
+  max: z.number().optional(),
+});
+export type RegimentOption = z.infer<typeof RegimentOption>;
+
 export const Unit = z.object({
   /** Upstream selection entry id (stable across data updates). */
   id: z.string(),
@@ -132,6 +143,11 @@ export const Unit = z.object({
   notes: z.array(z.object({ name: z.string(), text: z.string() })),
   /** True when upstream hides this unit by default (e.g. only shown in some battle packs). */
   conditional: z.boolean(),
+  /**
+   * What this hero may take in its regiment when it is the Regimental Leader (display only;
+   * full legality is evaluated by the list builder). Empty for non-heroes.
+   */
+  regimentOptions: z.array(RegimentOption),
 });
 export type Unit = z.infer<typeof Unit>;
 
@@ -207,4 +223,78 @@ export const Manifest = z.object({
 });
 export type Manifest = z.infer<typeof Manifest>;
 
-export const SCHEMA_VERSION = 1;
+export const BattlePack = z.object({
+  id: z.string(),
+  slug: z.string(),
+  name: z.string(),
+  kind: z.enum(['matched', 'pathToGlory']),
+});
+export type BattlePack = z.infer<typeof BattlePack>;
+
+/** A named rule with plain text, e.g. weapon abilities ("Crit (Mortal)") or terrain rules ("Cover"). */
+export const GlossaryRule = z.object({
+  id: z.string(),
+  name: z.string(),
+  category: z.enum(['weapon', 'terrain', 'other']),
+  text: z.string(),
+});
+export type GlossaryRule = z.infer<typeof GlossaryRule>;
+
+/** A core ability attached to keywords, e.g. WARD (5+) -> "Ward Save", FLY -> "Fly". */
+export const KeywordAbility = z.object({
+  keywords: z.array(z.string()),
+  ability: Ability,
+});
+export type KeywordAbility = z.infer<typeof KeywordAbility>;
+
+export const BattleTacticCard = z.object({
+  id: z.string(),
+  name: z.string(),
+  tiers: z.array(
+    z.object({
+      tier: z.string(),
+      /** Objective name, e.g. "Cut Off The Head". */
+      title: z.string(),
+      text: z.string(),
+    }),
+  ),
+  /** Slugs of the battle packs this card is used in. */
+  battlePacks: z.array(z.string()),
+});
+export type BattleTacticCard = z.infer<typeof BattleTacticCard>;
+
+export const RegimentOfRenown = z.object({
+  /** Upstream force entry id. */
+  id: z.string(),
+  slug: z.string(),
+  name: z.string(),
+  points: z.number().optional(),
+  abilities: z.array(Ability),
+  units: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      count: z.number(),
+      /** Slug of an army file that contains this unit's warscroll; absent = it's in `Core.units`. */
+      army: z.string().optional(),
+    }),
+  ),
+  legends: z.boolean(),
+});
+export type RegimentOfRenown = z.infer<typeof RegimentOfRenown>;
+
+export const Core = z.object({
+  battlePacks: z.array(BattlePack),
+  keywordAbilities: z.array(KeywordAbility),
+  rules: z.array(GlossaryRule),
+  battleTacticCards: z.array(BattleTacticCard),
+  /** Universal manifestation lores any wizard army can take. */
+  manifestationLores: z.array(Option),
+  manifestations: z.array(Unit),
+  regimentsOfRenown: z.array(RegimentOfRenown),
+  /** Warscrolls of Regiment of Renown units that no army file contains. */
+  units: z.array(Unit),
+});
+export type Core = z.infer<typeof Core>;
+
+export const SCHEMA_VERSION = 2;

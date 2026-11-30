@@ -51,3 +51,22 @@ it before typecheck/tests.
 
 Effects keep `**bold**` and `^^keyword^^` markup; the UI tokenises with `parseRichText` so
 keywords can become tooltips/links. Rend is stored as printed upstream ("1" means -1).
+
+## 2026-11-30: Regiment options extracted for display now, legality later
+
+Leaders' regiment options ("0-1 Gryph-hounds, Any WARRIOR CHAMBER") are derived from the
+`Regimental Option` / `Regimental Hero` category modifiers (see DATA.md). It's good enough for
+warscroll pages and matches Sigdex, but it isn't a legality check. The Phase 2 engine stays the
+authority for what a list may contain.
+
+## 2026-11-30: Write the universal core abilities ourselves
+
+Rally, All-out Attack, Redeploy and the other core abilities aren't in the upstream data. Battle
+View needs them, so we'll write short paraphrased versions (not copied rules text) in
+`packages/aos-data` when Phase 1/5 needs them.
+
+## 2026-11-30: Data diffs use git worktrees of the upstream checkout
+
+`npm run data:diff -- <old> [new]` checks out each ref as a worktree under
+`.data-cache/worktrees/` and runs the same extractor on both. The comparison
+(`src/diff.ts`) is a pure function so the app can reuse it for "points changed" alerts.

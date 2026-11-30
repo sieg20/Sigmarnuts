@@ -176,5 +176,6 @@ export function extractUnit(ds: Dataset, fileId: string, entry: ResolvedEntry): 
       .filter((r) => r.name !== 'Base Size' && r.description)
       .map((r) => ({ name: r.name, text: r.description })),
     conditional: entry.hidden,
+    regimentOptions: [], // filled in by the army extractor for root-level heroes
   };
 }

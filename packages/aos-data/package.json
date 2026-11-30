@@ -11,7 +11,8 @@
     "./schema": "./src/schema.ts"
   },
   "scripts": {
-    "build": "tsx src/build.ts"
+    "build": "tsx src/build.ts",
+    "diff": "tsx src/diff-cli.ts"
   },
   "dependencies": {
     "@aos/bsdata": "*",

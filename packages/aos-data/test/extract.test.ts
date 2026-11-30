@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Dataset } from '@aos/bsdata';
 import { extractAll } from '../src/extract/index.ts';
-import { Army, Manifest } from '../src/schema.ts';
+import { Army, Core, Manifest } from '../src/schema.ts';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
 const source = JSON.parse(readFileSync(join(repoRoot, 'data-source.json'), 'utf8'));
@@ -19,6 +19,7 @@ const hasData = existsSync(dataDir);
 describe.skipIf(!hasData)('extractAll (real data)', () => {
   let armies: Army[];
   let manifest: Manifest;
+  let core: Core;
   const army = (slug: string) => {
     const a = armies.find((x) => x.slug === slug);
     if (!a) throw new Error(`army ${slug} not found`);
@@ -32,11 +33,12 @@ describe.skipIf(!hasData)('extractAll (real data)', () => {
 
   beforeAll(() => {
     const ds = Dataset.fromDirectory(dataDir);
-    ({ armies, manifest } = extractAll(ds, { dataRepo: source.repo, dataCommit: 'test' }));
+    ({ armies, core, manifest } = extractAll(ds, { dataRepo: source.repo, dataCommit: 'test' }));
   });
 
   it('produces schema-valid output with no warnings', () => {
     for (const a of armies) expect(() => Army.parse(a)).not.toThrow();
+    expect(() => Core.parse(core)).not.toThrow();
     expect(() => Manifest.parse(manifest)).not.toThrow();
     expect(manifest.warnings).toEqual([]);
   });
@@ -139,5 +141,72 @@ describe.skipIf(!hasData)('extractAll (real data)', () => {
     expect(bw.parent).toBe('ironjawz');
     expect(bw.units.length).toBeGreaterThan(20);
     expect(bw.battleTraits.length).toBeGreaterThan(0);
+  });
+
+  it('extracts regiment options for leaders', () => {
+    const fmt = (name: string) =>
+      unit('stormcast-eternals', name)
+        .regimentOptions.map((o) => `${o.max === undefined ? 'Any' : `0-${o.max}`} ${o.name}`)
+        .sort();
+    expect(fmt('Gardus Steel Soul')).toEqual([
+      '0-1 Gryph-hounds',
+      '0-1 Stormcast Exemplar',
+      'Any WARRIOR CHAMBER',
+    ]);
+    expect(fmt('Lord-Celestant on Stardrake')).toContain('Any STORMCAST ETERNALS');
+    expect(unit('stormcast-eternals', 'Liberators').regimentOptions).toEqual([]);
+
+    // Nearly every faction hero can lead a regiment.
+    const heroes = armies
+      .filter((a) => a.kind === 'faction')
+      .flatMap((a) => a.units)
+      .filter((u) => u.keywords.includes('HERO') && u.role !== 'MANIFESTATION');
+    const withOptions = heroes.filter((u) => u.regimentOptions.length > 0);
+    expect(withOptions.length / heroes.length).toBeGreaterThan(0.95);
+  });
+
+  it('extracts core rules', () => {
+    expect(core.battlePacks.map((p) => p.slug)).toContain('generals-handbook-2026-27');
+    const ward = core.keywordAbilities.find((k) => k.ability.name === 'Ward Save')!;
+    expect(ward.keywords).toContain('WARD (5+)');
+    expect(core.rules.find((r) => r.name === 'Crit (Mortal)')?.category).toBe('weapon');
+    expect(core.rules.find((r) => r.name === 'Cover')?.category).toBe('terrain');
+  });
+
+  it('extracts battle tactic cards per battle pack', () => {
+    expect(core.battleTacticCards).toHaveLength(12);
+    const card = core.battleTacticCards.find((c) => c.name === 'Master the Paths')!;
+    expect(card.battlePacks).toEqual(['generals-handbook-2025-26']);
+    expect(card.tiers.map((t) => [t.tier, t.title])).toEqual([
+      ['Affray', 'Cut Off The Head'],
+      ['Strike', 'Seize the Paths'],
+      ['Domination', 'Envelop and Strangle'],
+    ]);
+    const current = core.battleTacticCards.filter((c) =>
+      c.battlePacks.includes('generals-handbook-2026-27'),
+    );
+    expect(current).toHaveLength(6);
+  });
+
+  it('extracts universal manifestation lores', () => {
+    const lore = core.manifestationLores.find((l) => l.name === 'Morbid Conjuration')!;
+    expect(lore.manifestations).toContain('Purple Sun of Shyish');
+    expect(
+      core.manifestations.find((m) => m.name === 'Purple Sun of Shyish')?.stats.banishment,
+    ).toBeTruthy();
+  });
+
+  it('extracts Regiments of Renown with points, abilities and units', () => {
+    expect(core.regimentsOfRenown.length).toBeGreaterThan(70);
+    const bt = core.regimentsOfRenown.find((r) => r.name === 'The Blacktalons')!;
+    expect(bt.points).toBe(320);
+    expect(bt.abilities.map((a) => a.name)).toContain('Justice Will Be Served');
+    expect(bt.units.map((u) => u.name)).toContain('Neave Blacktalon');
+    expect(core.regimentsOfRenown.find((r) => r.name === 'Gotrek Gurnisson')?.points).toBe(270);
+    // Every RoR unit has a warscroll somewhere.
+    const coreIds = new Set(core.units.map((u) => u.id));
+    for (const r of core.regimentsOfRenown)
+      for (const u of r.units)
+        expect(!!u.army || coreIds.has(u.id), `${r.name}/${u.name}`).toBe(true);
   });
 });

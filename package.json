@@ -19,7 +19,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "data:diff": "npm run diff -w @aos/aos-data --"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

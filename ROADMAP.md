@@ -16,11 +16,11 @@ Everything works on the device without an account until Phase 4.
       keywords, points, base sizes), battle traits, formations, enhancements, lores, manifestations
 - [x] Tag abilities with phase / player / frequency / reaction (for Battle View)
 - [x] Integration tests with spot checks against known warscrolls
-- [ ] Core rules extraction from the game system file: universal abilities, keyword glossary
+- [x] Core rules extraction from the game system file: universal abilities, keyword glossary
       (Ward, Fly...), battle tactic cards
-- [ ] Regiments of Renown extraction
-- [ ] Regiment options per hero (for display; full legality is Phase 2)
-- [ ] Data-update diff script (what changed between two pinned commits)
+- [x] Regiments of Renown extraction
+- [x] Regiment options per hero (for display; full legality is Phase 2)
+- [x] Data-update diff script (what changed between two pinned commits)
 
 ## Phase 1: Rules browser
 
