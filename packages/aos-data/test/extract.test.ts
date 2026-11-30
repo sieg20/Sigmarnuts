@@ -70,6 +70,8 @@ describe.skipIf(!hasData)('extractAll (real data)', () => {
         slugs.add(u.slug);
         if (u.role !== 'FACTION TERRAIN')
           expect(u.stats.health, `${a.slug}/${u.name}`).toBeTruthy();
+        for (const w of u.weapons)
+          for (const ab of w.abilities) expect(ab, `${a.slug}/${u.name}`).not.toMatch(/[*^‑]/);
         if (!['FACTION TERRAIN', 'MANIFESTATION'].includes(u.role))
           expect(u.weapons.length, `${a.slug}/${u.name}`).toBeGreaterThan(0);
       }

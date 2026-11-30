@@ -24,12 +24,16 @@ Everything works on the device without an account until Phase 4.
 
 ## Phase 1: Rules browser
 
-- [ ] Next.js app shell, design system (Tailwind + Radix), light/dark, real desktop layout
-- [ ] Faction index by Grand Alliance; faction pages (units by role, traits, formations, lores,
+- [x] Next.js app shell, design system (Tailwind + Radix), light/dark, real desktop layout
+- [x] Faction index by Grand Alliance; faction pages (units by role, traits, formations, lores,
       enhancements, Armies of Renown)
-- [ ] Pre-rendered warscroll pages; keyword hover tooltips linking to core rules
-- [ ] Ctrl+K search (fuzzy, keyword filters)
-- [ ] PWA offline caching
+- [x] Pre-rendered warscroll pages; keyword hover tooltips linking to core rules
+- [x] Ctrl+K search (fuzzy, keyword filters)
+- [x] PWA offline caching (pages cached as you visit them)
+- [x] Core rules pages: glossary, keyword abilities, battle tactics, universal manifestations,
+      Regiments of Renown
+- [ ] "Download everything for offline" option (precache all pages)
+- [ ] Universal core abilities (Rally, All-out Attack...) written in our own words
 - **Done when:** every warscroll has its own fast page and search works offline
 
 ## Phase 2: List builder

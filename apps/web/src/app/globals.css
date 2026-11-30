@@ -1,0 +1,105 @@
+@import 'tailwindcss';
+
+/* Light/dark via data-theme on <html> (set before paint by an inline script), with the
+   system preference as the default. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+:root {
+  --bg: #f6f4ef;
+  --surface: #ffffff;
+  --surface-2: #efece4;
+  --border: #ddd7ca;
+  --text: #1d1b17;
+  --muted: #6b6559;
+  --accent: #a4761d;
+  --accent-contrast: #ffffff;
+  --link: #8a5f10;
+
+  --tone-green: #2f7d4f;
+  --tone-red: #b3322b;
+  --tone-orange: #c4661c;
+  --tone-purple: #7046a8;
+  --tone-yellow: #b38b12;
+  --tone-black: #2b2b2b;
+  --tone-blue: #2f63b0;
+  --tone-gray: #6d6d6d;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --bg: #121110;
+  --surface: #1b1a18;
+  --surface-2: #24221f;
+  --border: #35322d;
+  --text: #ece8df;
+  --muted: #a39d90;
+  --accent: #d9a441;
+  --accent-contrast: #1b1a18;
+  --link: #e7b65a;
+
+  --tone-green: #3f9c66;
+  --tone-red: #d0463e;
+  --tone-orange: #db7a2b;
+  --tone-purple: #9168cc;
+  --tone-yellow: #c9a12a;
+  --tone-black: #5a5a5a;
+  --tone-blue: #4c82d1;
+  --tone-gray: #85817a;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-contrast: var(--accent-contrast);
+  --color-link: var(--link);
+  --font-display: 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+}
+
+html {
+  background: var(--bg);
+  color: var(--text);
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Rules keywords render in small caps, like printed warscrolls. */
+.keyword {
+  font-variant: small-caps;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.tone-green {
+  --tone: var(--tone-green);
+}
+.tone-red {
+  --tone: var(--tone-red);
+}
+.tone-orange {
+  --tone: var(--tone-orange);
+}
+.tone-purple {
+  --tone: var(--tone-purple);
+}
+.tone-yellow {
+  --tone: var(--tone-yellow);
+}
+.tone-black {
+  --tone: var(--tone-black);
+}
+.tone-blue {
+  --tone: var(--tone-blue);
+}
+.tone-gray {
+  --tone: var(--tone-gray);
+}

@@ -45,15 +45,29 @@ export type RichToken =
  */
 export function parseRichText(s: string): RichToken[] {
   const out: RichToken[] = [];
-  const re = /\*\*\^\^(.+?)\^\^\*\*|\^\^(.+?)\^\^|\*\*(.+?)\*\*/gs;
+  // Split a run of text into keyword tokens and text/bold tokens. Keywords can sit inside bold
+  // alongside other words: "**^^Volt-Klaw's Enginecoven^^ Rattling Warpblaster**".
+  const pushSegment = (seg: string, bold: boolean) => {
+    const push = (type: 'text' | 'bold' | 'keyword', text: string) => {
+      // Upstream sometimes has unbalanced markers; never show them.
+      const clean = text.replace(/\*\*|\^\^/g, '');
+      if (clean) out.push({ type, text: clean });
+    };
+    let last = 0;
+    for (const m of seg.matchAll(/\^\^(.+?)\^\^/gs)) {
+      if (m.index > last) push(bold ? 'bold' : 'text', seg.slice(last, m.index));
+      push('keyword', m[1]!);
+      last = m.index + m[0].length;
+    }
+    if (last < seg.length) push(bold ? 'bold' : 'text', seg.slice(last));
+  };
   let last = 0;
-  for (const m of s.matchAll(re)) {
-    if (m.index > last) out.push({ type: 'text', text: s.slice(last, m.index) });
-    if (m[1] ?? m[2]) out.push({ type: 'keyword', text: (m[1] ?? m[2])! });
-    else out.push({ type: 'bold', text: m[3]! });
+  for (const m of s.matchAll(/\*\*(.+?)\*\*/gs)) {
+    if (m.index > last) pushSegment(s.slice(last, m.index), false);
+    pushSegment(m[1]!, true);
     last = m.index + m[0].length;
   }
-  if (last < s.length) out.push({ type: 'text', text: s.slice(last) });
+  if (last < s.length) pushSegment(s.slice(last), false);
   return out;
 }
 

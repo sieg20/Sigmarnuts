@@ -28,6 +28,7 @@ function minMax(e: SelectionEntry | ResolvedEntry): { min: number; max: number }
 function toWeapon(p: Profile, models: string[], optional: boolean): Weapon {
   const ch = new Map(p.characteristics.map((c) => [c.name, c.value]));
   const abilities = (ch.get('Ability') ?? '')
+    .replace(/\*\*|\^\^/g, '') // names only; drop bold/keyword markup
     .split(/,\s*(?![^()]*\))/)
     .map((s) => s.trim())
     .filter((s) => s && s !== '-');

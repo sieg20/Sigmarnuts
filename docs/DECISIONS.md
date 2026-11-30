@@ -70,3 +70,33 @@ View needs them, so we'll write short paraphrased versions (not copied rules tex
 `npm run data:diff -- <old> [new]` checks out each ref as a worktree under
 `.data-cache/worktrees/` and runs the same extractor on both. The comparison
 (`src/diff.ts`) is a pure function so the app can reuse it for "points changed" alerts.
+
+## 2026-11-30: Web app: Next.js 16 with static generation, no static export
+
+Every army, warscroll and rules page is pre-rendered at build time (~3,200 pages, ~15 s) from the
+generated JSON via `generateStaticParams`. We deliberately don't use `output: 'export'`, to keep
+server features available for Phase 4 (accounts/sync). Tailwind 4 (CSS-first tokens in
+`globals.css`), Radix for tooltip/dialog, system fonts (no build-time font downloads).
+
+## 2026-11-30: Search is a static JSON index + MiniSearch in the browser
+
+`/search-index.json` is a statically generated route (units, abilities by name, keywords,
+enhancements, lores, rules, battle tactics, RoR). The Ctrl+K dialog downloads it on first open
+and indexes it with MiniSearch (prefix + fuzzy). No server needed, works offline once cached.
+
+## 2026-11-30: Offline via a hand-written service worker
+
+`public/sw.js`: pages network-first (fresh data when online, cached copy offline), hashed
+`/_next/static` assets cache-first, everything else stale-while-revalidate. Registered in
+production builds only. Pages are cached as you visit them; a "download all" option is a
+later addition.
+
+## 2026-11-30: Tooltips open on tap as well as hover
+
+Keyword and weapon-ability tooltips (Radix Tooltip) are controlled so a tap/click opens them;
+hover-only tooltips don't work on phones, which is where the app gets used at the table.
+
+## 2026-11-30: `next-env.d.ts` is not committed
+
+Next 16 writes it with imports of generated route types under `.next/`. The web typecheck
+script runs `next typegen` first, so a fresh checkout typechecks without a build.

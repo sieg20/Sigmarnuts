@@ -4,48 +4,61 @@ The live handoff document. **Update it at the end of every session.**
 
 ## Current status (2026-11-30)
 
-**Phase 0 (foundation and data pipeline) is complete.** Phase 1 (rules browser) is next and
-has not started. Check with the user before starting it.
+**Phase 0 is complete. Phase 1 (rules browser) is usable: the core is done, 2 smaller items are
+left.** Phase 2 (list builder) has not started. Check with the user before starting it.
 
-Working:
+### Try it
 
-- `npm run data:fetch && npm run data:build` builds **101 armies** (27 factions + 74 Armies of
-  Renown), **3,061 unit entries** and `core.json`, with 0 warnings, in about 2 s.
-- Output in `packages/aos-data/generated/` (shape: `packages/aos-data/src/schema.ts`):
-  - `manifest.json`: army list, data commit, warnings
-  - `armies/<slug>.json`: units (warscrolls + regiment options), battle traits, formations,
-    enhancements, spell/prayer/manifestation lores
-  - `core.json`: 7 battle packs, keyword abilities (Ward/Fly/Guarded Hero...), weapon-ability
-    and terrain glossary, 12 battle tactic cards (by battle pack), 6 universal manifestation
-    lores + 18 manifestations, 81 Regiments of Renown (points, abilities, units) and 14 RoR-only
-    warscrolls
-- `npm run data:diff -- <oldRef> [newRef]` prints what changed between upstream commits
-  (e.g. `68fadd5 c093c13` shows Gotrek's RoR going from 220 to 270 pts).
-- 36 tests pass, typecheck is clean, Prettier is clean.
-- Spot-checked against sigdex.io: Gardus Steel Soul (stats, weapon, abilities, base size,
-  points, regiment options) and the Stormcast roster, enhancements, lores and manifestations.
+```bash
+npm install
+npm run data      # fetch + build the game data (first time / after a data bump)
+npm run build     # production build of the web app (~3,200 static pages)
+npm start         # http://localhost:3000
+```
 
-Not done yet:
+(`npm run dev` for a dev server with hot reload; the service worker only runs in `npm start`.)
 
+### What works
+
+- **Data** (`packages/aos-data/generated/`): 101 armies (27 factions + 74 Armies of Renown),
+  3,061 unit entries, `core.json` (battle packs, keyword abilities, glossary, 12 battle tactic
+  cards, universal manifestations, 81 Regiments of Renown). 0 warnings. `npm run data:diff`
+  reports changes between upstream commits.
+- **Web app** (`apps/web`, Next.js 16):
+  - Home: factions by Grand Alliance with unit/AoR counts.
+  - Faction page: Armies of Renown links, warscrolls grouped by role, battle traits,
+    formations, enhancements (seasonal tables flagged), lores; sticky section nav.
+  - Warscroll page: stats (incl. ward), ranged/melee weapon tables (rend shown as -1),
+    ability cards coloured by type, regiment options, keywords, models/base sizes, "Also in"
+    links to other armies with the same warscroll.
+  - Rules: glossary, keyword abilities, battle tactics by battle pack, universal manifestation
+    lores (+ warscrolls at `/rules/unit/<slug>`), Regiments of Renown page.
+  - Tooltips for keywords (Ward, Fly) and weapon abilities (Crit, Anti-X, Charge...), on hover,
+    focus and tap.
+  - Ctrl+K (or `/`) search over units, ability names, keywords, enhancements, lores, rules.
+  - Light/dark theme (system default + toggle), responsive down to 375px wide.
+  - PWA: manifest + service worker (`public/sw.js`); visited pages work offline.
+- 47 tests pass, typecheck is clean (packages + web), Prettier is clean, production build passes.
+- Checked in the browser pane: home, Stormcast faction page, Gardus and Vanguard-Raptors
+  warscrolls, tooltips (hover + tap), search, light theme at phone width, rules, RoR, manifestation.
+
+### Not done / not verified
+
+- Offline mode wasn't tested by actually going offline (service worker registers and activates).
 - No GitHub remote, so CI (`.github/workflows/ci.yml`) has never run.
 
-## Next steps: Phase 1 (rules browser)
+## Next steps
 
-1. Scaffold `apps/web`: Next.js (App Router, static export-friendly), Tailwind, Radix
-   primitives, `transpilePackages: ['@aos/aos-data', '@aos/bsdata']`. Add it to the root
-   `tsconfig.json` references and the CI workflow.
-2. Data access layer in the app: read `generated/*.json` at build time; `generateStaticParams`
-   for `/army/[slug]` and `/army/[slug]/unit/[unit]`.
-3. Pages: home (factions grouped by Grand Alliance, Armies of Renown under their parent),
-   faction page (units by role, battle traits, formations, enhancements, lores, AoRs),
-   warscroll page (stats, weapons table, ability cards coloured by `color`, keywords,
-   regiment options, models/base sizes), core rules page (glossary, battle tactics, RoR).
-4. Rich-text renderer using `parseRichText`; keyword hover tooltips from
-   `core.keywordAbilities` + `core.rules` (weapon abilities like "Crit (Mortal)").
-5. Ctrl+K search (e.g. a prebuilt MiniSearch/FlexSearch index over units, abilities, rules).
-6. PWA: manifest + service worker caching for offline use.
-7. Write the universal core abilities (Rally, All-out Attack...) as our own paraphrased data
-   (see DECISIONS.md), since the upstream data doesn't have them.
+1. Rest of Phase 1:
+   - "Download everything for offline" button: precache all pages (or the army JSON + a
+     client-rendered fallback) for use at events with no signal.
+   - Universal core abilities (Rally, All-out Attack/Defence, Redeploy, Counter-charge, Covering
+     Fire, At the Double, Power Through...) as our own paraphrased data in `packages/aos-data`
+     (see DECISIONS.md); show them on the rules page. Needed for Phase 5 Battle View too.
+2. **Phase 2: list builder** (ask the user first). Start with the legality engine in a new
+   package (e.g. `packages/rules-engine`): evaluate BattleScribe constraints, modifiers and
+   conditions over a roster model, built on `@aos/bsdata`. See DATA.md "Regiment options" and
+   "Legality" for the encoding.
 
 ## Open questions / known issues
 
@@ -56,8 +69,10 @@ Not done yet:
 - Which factions may take each Regiment of Renown isn't extracted yet (see DATA.md). Phase 2.
 - 18 faction heroes have no regiment options extracted (Anvil of Apotheosis custom heroes,
   some Legends, Gotrek/Shadow Queen/Lorai). Their options are in hidden rule text (`notes`).
-- Unit `notes` contain hidden upstream rules other than base size (e.g. Cities of Sigmar
-  "Freeguild Officer" options). Review how to display them in Phase 1.
+- Unit `notes` (hidden upstream rules, e.g. Anvil of Apotheosis options) are shown under "Notes"
+  on the warscroll as-is.
+- 83 upstream texts have unbalanced `**`/`^^` markup; the parser drops the stray markers, so a
+  few keywords in those texts render as plain text.
 - `core.keywordAbilities` has two "Activate Place of Power" variants with the same name.
 - The upstream repo has no licence file. Ask the maintainers before any commercial use.
 - The test list "Decisive Lord-Veritant" was created on sigdex.io in the in-app browser
@@ -91,3 +106,16 @@ Not done yet:
 - Tests: 36 (added core, regiment options, diff).
 - Found that the universal core abilities (Rally etc.) aren't in the upstream data; recorded in
   DATA.md and DECISIONS.md.
+
+### 2026-11-30: Session 1, continued (Phase 1)
+
+- Committed Phase 0 as `add7b9d`.
+- Created `apps/web` (Next.js 16.4, React 19.3, Tailwind 4.3, Radix tooltip/dialog, MiniSearch):
+  layout with header/search/theme toggle, home, faction, warscroll (shared `Warscroll` component),
+  rules, Regiments of Renown and core-unit pages, static search index route, manifest + service
+  worker, not-found page.
+- Data fixes found while building the UI: weapon ability names had markup
+  ("Anti-**^^Hero^^**"); non-breaking hyphens normalised in `@aos/bsdata`; `parseRichText` now
+  handles keywords inside bold and drops unbalanced markers.
+- Root scripts `dev`/`build`/`start`; CI builds the web app; `.claude/launch.json` for the
+  preview pane.

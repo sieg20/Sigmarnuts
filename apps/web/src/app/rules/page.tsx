@@ -1,0 +1,181 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { AbilityCard } from '@/components/AbilityCard';
+import { OptionCard } from '@/components/OptionCard';
+import { RichText } from '@/components/RichText';
+import { getCore } from '@/lib/data';
+import { titleCase } from '@/lib/format';
+
+export const metadata: Metadata = { title: 'Rules' };
+
+const CATEGORY_LABEL = { weapon: 'Weapon Abilities', terrain: 'Terrain', other: 'Other' } as const;
+
+function Section({
+  id,
+  title,
+  children,
+}: {
+  id: string;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section id={id} className="scroll-mt-20">
+      <h2 className="mb-3 mt-10 border-b border-border pb-2 font-display text-2xl font-bold">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+export default function RulesPage() {
+  const core = getCore();
+  const packs = [...core.battlePacks].filter((p) => p.kind === 'matched').reverse();
+  const manifestationSlug = new Map(core.manifestations.map((m) => [m.name, m.slug]));
+  const nav = [
+    ['glossary', 'Glossary'],
+    ['keyword-abilities', 'Keyword Abilities'],
+    ['battle-tactics', 'Battle Tactics'],
+    ['manifestations', 'Universal Manifestations'],
+  ];
+
+  return (
+    <div>
+      <h1 className="font-display text-4xl font-bold">Rules</h1>
+      <p className="mt-1 text-muted">
+        Core rules reference: weapon abilities, keyword abilities, battle tactic cards and universal
+        manifestations. See also{' '}
+        <Link href="/rules/regiments-of-renown" className="text-link underline">
+          Regiments of Renown
+        </Link>
+        .
+      </p>
+
+      <nav className="sticky top-14 z-30 -mx-4 mt-6 flex gap-1 overflow-x-auto border-b border-border bg-bg/90 px-4 py-2 text-sm backdrop-blur">
+        {nav.map(([id, label]) => (
+          <a
+            key={id}
+            href={`#${id}`}
+            className="whitespace-nowrap rounded-md px-2.5 py-1 text-muted hover:bg-surface-2 hover:text-text"
+          >
+            {label}
+          </a>
+        ))}
+        <Link
+          href="/rules/regiments-of-renown"
+          className="whitespace-nowrap rounded-md px-2.5 py-1 text-muted hover:bg-surface-2 hover:text-text"
+        >
+          Regiments of Renown
+        </Link>
+      </nav>
+
+      <Section id="glossary" title="Glossary">
+        {(['weapon', 'terrain', 'other'] as const).map((cat) => {
+          const rules = core.rules.filter((r) => r.category === cat);
+          if (!rules.length) return null;
+          return (
+            <div key={cat} className="mb-6">
+              <h3 className="mb-2 text-xs font-bold uppercase tracking-[0.15em] text-muted">
+                {CATEGORY_LABEL[cat]}
+              </h3>
+              <dl className="grid gap-3 md:grid-cols-2">
+                {rules.map((r) => (
+                  <div
+                    key={r.id}
+                    className="rounded-lg border border-border bg-surface p-3 text-sm"
+                  >
+                    <dt className="mb-1 font-display text-base font-bold">{r.name}</dt>
+                    <dd className="leading-relaxed">
+                      <RichText text={r.text} />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          );
+        })}
+      </Section>
+
+      <Section id="keyword-abilities" title="Keyword Abilities">
+        <div className="grid gap-3 md:grid-cols-2">
+          {core.keywordAbilities.map((k) => (
+            <div key={k.ability.id}>
+              {k.keywords.length > 0 && (
+                <p className="mb-1 text-xs text-muted">
+                  <span className="keyword">{k.keywords.map(titleCase).join(', ')}</span>
+                </p>
+              )}
+              <AbilityCard ability={k.ability} />
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section id="battle-tactics" title="Battle Tactic Cards">
+        {packs.map((pack) => {
+          const cards = core.battleTacticCards.filter((c) => c.battlePacks.includes(pack.slug));
+          if (!cards.length) return null;
+          return (
+            <div key={pack.slug} className="mb-8">
+              <h3 className="mb-3 font-display text-xl font-bold">{pack.name}</h3>
+              <div className="grid gap-3 md:grid-cols-2">
+                {cards.map((c) => (
+                  <article
+                    key={c.id}
+                    className="rounded-xl border border-border bg-surface p-4 text-sm"
+                  >
+                    <h4 className="mb-2 font-display text-lg font-bold">{c.name}</h4>
+                    <ol className="space-y-2">
+                      {c.tiers.map((t) => (
+                        <li key={t.tier}>
+                          <span className="text-xs font-bold uppercase tracking-wide text-accent">
+                            {t.tier}
+                          </span>
+                          {t.title && <span className="font-semibold">: {t.title}</span>}
+                          <p className="leading-relaxed">
+                            <RichText text={t.text} />
+                          </p>
+                        </li>
+                      ))}
+                    </ol>
+                  </article>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </Section>
+
+      <Section id="manifestations" title="Universal Manifestation Lores">
+        <div className="space-y-3">
+          {core.manifestationLores.map((l) => (
+            <div key={l.id}>
+              <OptionCard option={{ ...l, manifestations: [] }} />
+              {l.manifestations.length > 0 && (
+                <p className="mt-1.5 text-sm text-muted">
+                  Warscrolls:{' '}
+                  {l.manifestations.map((m, i) => (
+                    <span key={m}>
+                      {i > 0 && ', '}
+                      {manifestationSlug.has(m) ? (
+                        <Link
+                          href={`/rules/unit/${manifestationSlug.get(m)}`}
+                          className="text-link hover:underline"
+                        >
+                          {m}
+                        </Link>
+                      ) : (
+                        m
+                      )}
+                    </span>
+                  ))}
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+      </Section>
+    </div>
+  );
+}

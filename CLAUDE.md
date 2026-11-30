@@ -24,11 +24,14 @@ At the end of every working session (or when stopping mid-task):
 
 ```bash
 npm install            # once
+npm run dev            # web app dev server on http://localhost:3000 (needs generated data)
+npm run build          # data:build + production build of the web app (~3,200 static pages)
+npm start              # serve the production build on http://localhost:3000
 npm run data:fetch     # clone/update upstream data at the pinned commit (data-source.json)
 npm run data:build     # parse it -> packages/aos-data/generated/ (gitignored)
 npm run data:diff -- <oldRef> [newRef]   # what changed between two upstream commits
 npm test               # vitest (integration tests need the fetched data)
-npm run typecheck      # tsc -b
+npm run typecheck      # tsc -b + web app (next typegen && tsc)
 npm run format         # prettier
 ```
 
@@ -39,7 +42,8 @@ data-source.json          pinned upstream repo + commit
 scripts/fetch-data.mjs    fetches upstream data into .data-cache/ (gitignored)
 packages/bsdata/          generic BattleScribe XML parser + id/link resolver (game-agnostic)
 packages/aos-data/        AoS extraction: zod schema, extractors, build script -> generated JSON
-apps/                     (Phase 1+) the Next.js web app
+apps/web/                 Next.js 16 app (App Router, Tailwind 4, Radix). Pages are statically
+                          generated from packages/aos-data/generated at build time
 docs/                     PROGRESS, DECISIONS, DATA
 ```
 
@@ -50,6 +54,9 @@ docs/                     PROGRESS, DECISIONS, DATA
 - `packages/aos-data/src/schema.ts` is the single source of truth for the app data model.
   Types are `z.infer`'d from it.
 - Never commit upstream data or generated JSON. Both are rebuilt from the pinned commit.
+- Web app: server components read data via `apps/web/src/lib/data.ts` (fs, build time only).
+  Client components must not import it; pass data as props or use `@aos/aos-data/text`.
+- The app name "Realmforge" is a placeholder; it lives in `layout.tsx`, `manifest.ts`, `sw.js`.
 - No Games Workshop artwork or logos; don't use GW trademarks in the app name/branding.
 - Windows dev machine: use `< /dev/null` on long-running npx commands in the Bash tool, or
   they can hang waiting on stdin.

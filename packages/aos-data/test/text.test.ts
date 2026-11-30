@@ -39,6 +39,15 @@ describe('text helpers', () => {
     ]);
     expect(plainText(s)).toBe('friendly Stormcast Eternals units have Ward');
   });
+
+  it('tokenises keywords nested inside bold text', () => {
+    expect(parseRichText("a **^^Volt-Klaw's Enginecoven^^ Rattling Warpblaster**.")).toEqual([
+      { type: 'text', text: 'a ' },
+      { type: 'keyword', text: "Volt-Klaw's Enginecoven" },
+      { type: 'bold', text: ' Rattling Warpblaster' },
+      { type: 'text', text: '.' },
+    ]);
+  });
 });
 
 describe('parseTiming', () => {

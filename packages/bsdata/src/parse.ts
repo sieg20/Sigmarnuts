@@ -136,7 +136,11 @@ const xmlParser = new XMLParser({
 
 /** Decode stray entities, normalise non-breaking spaces and line endings. */
 export function normaliseText(s: string): string {
-  return s.replace(/ /g, ' ').replace(/\r\n?/g, '\n').trim();
+  return s
+    .replace(/\u00a0/g, ' ')
+    .replace(/[\u2010\u2011]/g, '-') // (non-breaking) hyphens -> ASCII hyphen
+    .replace(/\r\n?/g, '\n')
+    .trim();
 }
 
 function textOf(v: unknown): string {

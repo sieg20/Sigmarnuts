@@ -12,15 +12,18 @@
     "node": ">=22"
   },
   "scripts": {
+    "dev": "npm run dev -w @aos/web",
+    "build": "npm run data:build && npm run build -w @aos/web",
+    "start": "npm run start -w @aos/web",
     "data:fetch": "node scripts/fetch-data.mjs",
     "data:build": "npm run build -w @aos/aos-data",
+    "data:diff": "npm run diff -w @aos/aos-data --",
     "data": "npm run data:fetch && npm run data:build",
-    "typecheck": "tsc -b",
+    "typecheck": "tsc -b && npm run typecheck -w @aos/web",
     "test": "vitest run",
     "test:watch": "vitest",
     "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "data:diff": "npm run diff -w @aos/aos-data --"
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
