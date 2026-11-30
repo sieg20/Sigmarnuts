@@ -7,7 +7,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { Dataset } from '@aos/bsdata';
+import { loadDataset } from '@aos/bsdata/node';
 import { extractAll } from '../src/extract/index.ts';
 import { Army, Core, Manifest } from '../src/schema.ts';
 
@@ -32,7 +32,7 @@ describe.skipIf(!hasData)('extractAll (real data)', () => {
   };
 
   beforeAll(() => {
-    const ds = Dataset.fromDirectory(dataDir);
+    const ds = loadDataset(dataDir);
     ({ armies, core, manifest } = extractAll(ds, { dataRepo: source.repo, dataCommit: 'test' }));
   });
 

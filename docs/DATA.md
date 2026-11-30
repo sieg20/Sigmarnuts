@@ -127,7 +127,56 @@ Conditions use scopes `self`, `parent`, `ancestor`, `force`, `roster`, `primary-
 Cost types: `points` (pts), plus hidden `Destiny Points`, `Force Category - PTG`,
 `Force Category - GHB` (used as flags in conditions, e.g. `childId="any" field="<costTypeId>"`).
 
+## Rosters (how a list is encoded)
+
+- A roster has one top-level force per battle pack (`General's Handbook 2025-26` etc., in the
+  `.gst`), using the army's catalogue. Its categories are Configuration, Reference, Army
+  Composition and FACTION TERRAIN (max 1 per roster): battle formation, lores, battle traits,
+  faction terrain and Battle Tactic Cards (min 1 per roster in GHB 2025-26; pick 2 cards) go here.
+- Units go in **child forces** linked from the battle pack (`forceEntryLinks`): `Regiment`
+  (min 1, max 5 per roster; max 4 selections, 5 if it contains the General), `Auxillary Units`
+  (sic), and one hidden force per Regiment of Renown. Regiment/Auxiliary are unhidden only when
+  the child force uses the same catalogue as its parent; a RoR force is unhidden when its
+  catalogue is `۞ Regiments of Renown` (`primary-catalogue`) and the parent force's catalogue
+  is one of the listed factions (`parent instanceOf <catalogue>`).
+- A hero becomes the `Regimental Leader` (`set-primary`) when it's the first in a Regiment;
+  other heroes are hidden unless they get `Regimental Hero`. Non-hero units are hidden in a
+  Regiment unless they get `Regimental Option` from the leader's `affects` modifiers.
+- `General` is an upgrade under every hero (min 1 / max 1 per roster, hidden for heroes that
+  aren't leaders and in Auxiliary Units). Enhancements are groups under each hero
+  (`Heroic Traits`, `Artefacts of Power`, ...), max 1 per roster and 1 per hero; seasonal
+  tables are hidden/unhidden by battle pack.
+- Models are `model` entries under units with min = max scoped to the parent (e.g. 5
+  Vindictors); "Reinforced" is an upgrade that doubles points (`multiply`) and raises the model
+  limits via `increment` with `<repeat>` on `root-entry`. Weapons sit under models
+  (min/max 1 per model); loadout choices are groups under the model ("Wargear Options").
+- Units of a RoR are root entry links of the RoR catalogue with max 0, set to the unit count
+  when the force is that RoR.
+- Some AoRs carry their own rules as `add error` modifiers (e.g. Big Waaagh!: equal numbers of
+  Ironjawz- and Kruleboyz-led regiments).
+- `Lores.cat` and the Path to Glory catalogues link to every faction library.
+- Battle packs: the visible top-level forces with child forces are GHB 2024-25, GHB 2025-26,
+  `✦ General's Handbook 2026-27` (the newest; the leading symbol is decoration) and four Path to
+  Glory packs. The other top-level forces are the hidden child forces (Regiment, Auxiliary,
+  RoRs), which battle packs reach through `forceEntryLinks`.
+- Which child forces take units from the RoR catalogue isn't stated anywhere; the RoR
+  catalogue's entries refer to their force's id in conditions ("only in this force"). The
+  **raw** RoR catalogue also mentions the Regiment force id in profile modifiers, so test this
+  on the engine bundle (profile modifiers stripped), as `build.ts` does.
+- Top-level categories that aren't army choices: `Reference` (e.g. "Battle Traits: Stormcast
+  Eternals", a printout entry with no children) and `Configuration` (New Recruit settings:
+  "Allow Legends", which unlocks Legends units, and "Hide Core Abilities", display only).
+- The battle packs' `add error` modifiers include New Recruit UI help ("...under the Forces
+  selector... click the + on mobile or check the sidebar panel on desktop") next to the real
+  rule ("needs at least 1 Regiment"); the builder drops the UI help.
+- Limits on pick-one choices often sit on an **outer** group: heroic traits are groups per
+  source ("Aspects of Azyr") inside a group limited to 1 per army; battle formations are
+  limited to 1 per army, not per selection.
+
 ## Known quirks
+
+- `<repeat>` has a `repeats` attribute while `<modifier>` has a `<repeats>` container; parsers
+  that flatten containers by name must not confuse them (ours did until 2026-11-30).
 
 - 13 duplicate ids inside `Hedonites of Slaanesh - Library.cat`, 1 in the `.gst` (first wins).
 - No licence file in the upstream repo.

@@ -2,9 +2,10 @@
  * Build-time access to the generated game data (packages/aos-data/generated).
  * Server-only: uses the filesystem. Results are memoised per process.
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Army, Core, GrandAlliance, Manifest, Unit } from '@aos/aos-data/schema';
+import type { Army, Core, GrandAlliance, Manifest, RosterIndex, Unit } from '@aos/aos-data/schema';
+import type { BuilderContext } from './builder/types';
 import type { Glossary } from './glossary';
 
 const DIR = join(process.cwd(), '../../packages/aos-data/generated');
@@ -63,4 +64,49 @@ export function getGlossary(): Glossary {
   }
   for (const r of core.rules) entries[r.name.toLowerCase()] = { name: r.name, text: r.text };
   return entries;
+}
+
+// -- List builder -------------------------------------------------------------------------------
+
+export const getRosterIndex = () => load<RosterIndex>('roster/index.json');
+
+/** Engine data files served to the browser (`/data/roster/<name>`). */
+export function getRosterFileNames(): string[] {
+  return readdirSync(join(DIR, 'roster')).filter((f) => f.endsWith('.json'));
+}
+
+export function readGeneratedFile(path: string): string {
+  return readFileSync(join(DIR, path), 'utf8');
+}
+
+/** Which army file holds each warscroll, by entry id (base factions win over Armies of Renown). */
+export function getUnitIndex(): Record<string, string> {
+  const out: Record<string, string> = {};
+  const armies = [...getAllArmies()].sort(
+    (a, b) => Number(a.kind !== 'faction') - Number(b.kind !== 'faction'),
+  );
+  for (const a of armies) for (const u of a.units) out[u.id] ??= a.slug;
+  return out;
+}
+
+/** What the builder screens need to know before loading any army's engine data. */
+export function getBuilderContext(): BuilderContext {
+  return {
+    armies: getManifest().armies.map((a) => ({
+      id: a.id,
+      slug: a.slug,
+      name: a.name,
+      kind: a.kind,
+      grandAlliance: a.grandAlliance,
+      parent: a.parent,
+      legends: a.legends,
+    })),
+    index: getRosterIndex(),
+    renownPoints: Object.fromEntries(
+      getCore()
+        .regimentsOfRenown.filter((r) => r.points !== undefined)
+        .map((r) => [r.name, r.points!]),
+    ),
+    dataVersion: getManifest().generatedAt,
+  };
 }

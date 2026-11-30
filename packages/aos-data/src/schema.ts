@@ -298,3 +298,14 @@ export const Core = z.object({
 export type Core = z.infer<typeof Core>;
 
 export const SCHEMA_VERSION = 2;
+
+/** `generated/roster/index.json`: what the list builder needs before loading an army's data. */
+export const RosterIndex = z.object({
+  gameSystemId: z.string(),
+  regimentsOfRenownId: z.string().nullable(),
+  /** Top-level forces a new list can use, oldest first (names without decoration). */
+  battlePacks: z.array(z.object({ id: z.string(), name: z.string() })),
+  /** Child forces that take their units from the Regiments of Renown catalogue. */
+  regimentOfRenownForces: z.array(z.string()),
+});
+export type RosterIndex = z.infer<typeof RosterIndex>;

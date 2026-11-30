@@ -9,14 +9,17 @@
  *          armies/<slug>.json     one file per faction / Army of Renown
  *          core.json              battle packs, keyword abilities, glossary, battle tactics,
  *                                 universal manifestations, Regiments of Renown
+ *          roster/                engine data for the list builder (browser): the game system
+ *                                 and one self-contained bundle per army, by catalogue id
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Dataset } from '@aos/bsdata';
+import { bundleCatalogue, compactFile, stripForEngine, type BsFile } from '@aos/bsdata';
+import { loadDataset } from '@aos/bsdata/node';
 import { extractAll } from './extract/index.ts';
-import { Army, Core, Manifest } from './schema.ts';
+import { Army, Core, Manifest, RosterIndex } from './schema.ts';
 
 const pkgRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = resolve(pkgRoot, '../..');
@@ -41,7 +44,7 @@ if (!source.commit.startsWith(head) && !head.startsWith(source.commit)) {
 }
 
 const t0 = Date.now();
-const ds = Dataset.fromDirectory(dataDir);
+const ds = loadDataset(dataDir);
 const { armies, core, manifest } = extractAll(ds, {
   dataRepo: source.repo,
   dataCommit: head,
@@ -59,6 +62,44 @@ for (const army of armies) {
 }
 writeFileSync(join(outDir, 'core.json'), JSON.stringify(core));
 writeFileSync(join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2));
+
+// List builder engine data. Path to Glory isn't built yet, so its catalogues are left out
+// (they link to every faction library and would bloat every bundle).
+const skip = (f: BsFile) => /Path to Glory/.test(f.name);
+const rosterDir = join(outDir, 'roster');
+mkdirSync(rosterDir, { recursive: true });
+const writePacked = (name: string, f: BsFile) =>
+  writeFileSync(join(rosterDir, `${name}.json`), JSON.stringify(compactFile(f)));
+writePacked('gamesystem', stripForEngine(ds.gameSystem));
+const ror = ds.catalogues.find((c) => /Regiments of Renown/.test(c.name));
+for (const id of manifest.armies.map((a) => a.id)) {
+  writePacked(id, bundleCatalogue(ds, id, { skip }));
+}
+const rorBundle = ror ? bundleCatalogue(ds, ror.id, { skip }) : undefined;
+if (rorBundle) writePacked(rorBundle.id, rorBundle);
+// Battle packs a new list can use: visible top-level forces with child forces (not Path to Glory).
+const battlePacks = ds.gameSystem.forceEntries
+  .filter((f) => !f.hidden && f.forceEntryLinks.length > 0 && !/Path to Glory/.test(f.name))
+  .map((f) => ({ id: f.id, name: f.name.replace(/^[^\p{L}\p{N}]+/u, '').trim() }));
+// A child force draws its units from the Regiments of Renown catalogue when that catalogue's
+// entries refer to it (each regiment's units are only shown inside its own force); otherwise
+// from the army. Only the engine-relevant part counts: the full catalogue also mentions the
+// Regiment force in profile text modifiers.
+const rorText = rorBundle ? JSON.stringify(rorBundle) : '';
+const rorForces = ds.gameSystem.forceEntries
+  .filter((f) => !f.forceEntryLinks.length && rorText.includes(`"${f.id}"`))
+  .map((f) => f.id);
+writeFileSync(
+  join(rosterDir, 'index.json'),
+  JSON.stringify(
+    RosterIndex.parse({
+      gameSystemId: ds.gameSystem.id,
+      regimentsOfRenownId: ror?.id ?? null,
+      battlePacks,
+      regimentOfRenownForces: rorForces,
+    }),
+  ),
+);
 
 const units = armies.reduce((n, a) => n + a.units.length, 0);
 console.log(

@@ -81,3 +81,26 @@ describe('Dataset', () => {
     expect(ds.lookup('cat', 'missing')).toBeUndefined();
   });
 });
+
+describe('parseBsXml attribute/container name clashes', () => {
+  it('keeps the repeats attribute of <repeat> and the <repeats> container of <modifier>', () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<catalogue name="A" id="a" revision="1" library="false" gameSystemId="gs" type="catalogue">
+  <selectionEntries>
+    <selectionEntry name="Unit" id="u" hidden="false" type="unit">
+      <modifiers>
+        <modifier type="increment" field="c1" value="5">
+          <repeats><repeat field="selections" scope="root-entry" value="1" repeats="2" childId="x" shared="true" roundUp="false"/></repeats>
+        </modifier>
+      </modifiers>
+      <entryLinks/>
+    </selectionEntry>
+  </selectionEntries>
+</catalogue>`;
+    const c = parseBsXml(xml, 'a.cat') as Catalogue;
+    const e = c.selectionEntries[0]!;
+    expect(e.entryLinks).toEqual([]);
+    expect(e.modifiers[0]!.repeats[0]!.repeats).toBe(2);
+    expect(e.modifiers[0]!.repeats[0]!.value).toBe(1);
+  });
+});

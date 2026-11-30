@@ -1,6 +1,3 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { parseBsXml } from './parse.ts';
 import type {
   BsFile,
   Catalogue,
@@ -95,17 +92,6 @@ export class Dataset {
     this.catalogues = catalogues;
     this.indexes.set(gameSystem.id, indexFile(gameSystem));
     for (const c of catalogues) this.indexes.set(c.id, indexFile(c));
-  }
-
-  /** Load every `.gst` / `.cat` in a directory. */
-  static fromDirectory(dir: string): Dataset {
-    const names = readdirSync(dir).filter((n) => n.endsWith('.gst') || n.endsWith('.cat'));
-    const files = names.map((n) => parseBsXml(readFileSync(join(dir, n), 'utf8'), n));
-    const systems = files.filter((f): f is GameSystem => f.kind === 'gameSystem');
-    if (systems.length !== 1)
-      throw new Error(`Expected one .gst in ${dir}, found ${systems.length}`);
-    const catalogues = files.filter((f): f is Catalogue => f.kind === 'catalogue');
-    return new Dataset(systems[0]!, catalogues);
   }
 
   catalogue(idOrName: string): Catalogue | undefined {

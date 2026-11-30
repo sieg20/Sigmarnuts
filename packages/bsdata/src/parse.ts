@@ -1,112 +1,6 @@
 import { XMLParser } from 'fast-xml-parser';
+import { CONTAINERS, ITEM_TAGS, LISTS } from './shape.ts';
 import type { BsFile } from './types.ts';
-
-/**
- * Container element -> the element type it holds. The parser flattens each container into an
- * array named after the container (e.g. `profiles: Profile[]`).
- */
-const CONTAINERS: Record<string, string> = {
-  publications: 'publication',
-  costTypes: 'costType',
-  profileTypes: 'profileType',
-  characteristicTypes: 'characteristicType',
-  attributeTypes: 'attributeType',
-  categoryEntries: 'categoryEntry',
-  forceEntries: 'forceEntry',
-  forceEntryLinks: 'forceEntryLink',
-  selectionEntries: 'selectionEntry',
-  selectionEntryGroups: 'selectionEntryGroup',
-  entryLinks: 'entryLink',
-  sharedSelectionEntries: 'selectionEntry',
-  sharedSelectionEntryGroups: 'selectionEntryGroup',
-  sharedProfiles: 'profile',
-  sharedRules: 'rule',
-  sharedInfoGroups: 'infoGroup',
-  infoGroups: 'infoGroup',
-  infoLinks: 'infoLink',
-  profiles: 'profile',
-  rules: 'rule',
-  characteristics: 'characteristic',
-  attributes: 'attribute',
-  costs: 'cost',
-  constraints: 'constraint',
-  modifiers: 'modifier',
-  modifierGroups: 'modifierGroup',
-  conditions: 'condition',
-  conditionGroups: 'conditionGroup',
-  localConditionGroups: 'localConditionGroup',
-  repeats: 'repeat',
-  categoryLinks: 'categoryLink',
-  catalogueLinks: 'catalogueLink',
-};
-
-const ITEM_TAGS = new Set([...Object.values(CONTAINERS), 'alias']);
-
-/** Lists that every node of a given tag should expose (as [] when absent in the XML). */
-const LISTS: Record<string, string[]> = (() => {
-  const modifiable = ['modifiers', 'modifierGroups'];
-  const conditional = ['conditions', 'conditionGroups', 'localConditionGroups'];
-  const entry = [
-    'costs',
-    'constraints',
-    ...modifiable,
-    'categoryLinks',
-    'profiles',
-    'rules',
-    'infoLinks',
-    'infoGroups',
-    'selectionEntries',
-    'selectionEntryGroups',
-    'entryLinks',
-  ];
-  const file = [
-    'publications',
-    'costTypes',
-    'profileTypes',
-    'categoryEntries',
-    'forceEntries',
-    'selectionEntries',
-    'entryLinks',
-    'rules',
-    'infoLinks',
-    'sharedSelectionEntries',
-    'sharedSelectionEntryGroups',
-    'sharedProfiles',
-    'sharedRules',
-    'sharedInfoGroups',
-    'catalogueLinks',
-  ];
-  return {
-    gameSystem: file,
-    catalogue: file,
-    selectionEntry: entry,
-    selectionEntryGroup: entry,
-    entryLink: entry,
-    profile: ['characteristics', 'attributes', ...modifiable],
-    rule: ['alias', ...modifiable],
-    infoLink: modifiable,
-    infoGroup: ['profiles', 'rules', 'infoLinks', 'infoGroups', ...modifiable],
-    categoryLink: ['constraints', ...modifiable],
-    categoryEntry: ['constraints', ...modifiable, 'profiles', 'rules', 'infoLinks'],
-    forceEntry: [
-      'categoryLinks',
-      'constraints',
-      ...modifiable,
-      'costs',
-      'profiles',
-      'rules',
-      'infoLinks',
-      'forceEntries',
-      'forceEntryLinks',
-    ],
-    forceEntryLink: ['constraints', ...modifiable],
-    profileType: ['characteristicTypes', 'attributeTypes'],
-    modifier: [...conditional, 'repeats'],
-    modifierGroup: [...conditional, 'repeats', ...modifiable],
-    conditionGroup: conditional,
-    localConditionGroup: ['conditions', 'conditionGroups'],
-  };
-})();
 
 /** Elements whose text content is their value. */
 const TEXT_VALUE_TAGS = new Set(['characteristic', 'attribute']);
@@ -169,7 +63,11 @@ function convert(tag: string, raw: unknown): Record<string, unknown> {
 
   for (const [key, v] of Object.entries(node)) {
     if (key === '#text') continue;
-    const itemTag = CONTAINERS[key];
+    // An attribute can share a container's name: `<repeat repeats="1">` has a `repeats`
+    // attribute, while `<modifier>` has a `<repeats>` container. A string value is an attribute
+    // unless this element has such a container (empty containers like `<entryLinks/>` are "").
+    const isAttr = typeof v === 'string' && v !== '' && !(LISTS[tag] ?? []).includes(key);
+    const itemTag = isAttr ? undefined : CONTAINERS[key];
     if (itemTag) {
       const items =
         typeof v === 'object' && v !== null ? (v as Record<string, unknown>)[itemTag] : [];

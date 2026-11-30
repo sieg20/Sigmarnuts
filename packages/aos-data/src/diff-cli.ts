@@ -11,7 +11,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Dataset } from '@aos/bsdata';
+import { loadDataset } from '@aos/bsdata/node';
 import { diffData, formatChanges, type DataSnapshot } from './diff.ts';
 import { extractAll } from './extract/index.ts';
 
@@ -51,7 +51,7 @@ function snapshot(ref: string): { commit: string; data: DataSnapshot } {
   const commit = git('rev-parse', '--short', ref);
   const dir = join(repoRoot, '.data-cache', 'worktrees', commit);
   if (!existsSync(dir)) git('worktree', 'add', '--detach', dir, commit);
-  const ds = Dataset.fromDirectory(dir);
+  const ds = loadDataset(dir);
   const { armies, core } = extractAll(ds, { dataRepo: source.repo, dataCommit: commit });
   return { commit, data: { armies, core } };
 }

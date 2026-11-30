@@ -1,4 +1,8 @@
 {
   "files": [],
-  "references": [{ "path": "packages/bsdata" }, { "path": "packages/aos-data" }]
+  "references": [
+    { "path": "packages/bsdata" },
+    { "path": "packages/aos-data" },
+    { "path": "packages/roster" }
+  ]
 }

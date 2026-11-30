@@ -4,8 +4,10 @@ The live handoff document. **Update it at the end of every session.**
 
 ## Current status (2026-11-30)
 
-**Phase 0 is complete. Phase 1 (rules browser) is usable: the core is done, 2 smaller items are
-left.** Phase 2 (list builder) has not started. Check with the user before starting it.
+**Phase 0 is complete. Phase 1 (rules browser) is usable (2 smaller items left). Phase 2 (list
+builder) is usable: the legality engine (`packages/roster`), its browser data and the builder
+screens (`/lists`) work; import/export, drag-and-drop and folders/tags are next.** Phase 1 is
+committed (`481e486`); the Phase 2 work is not committed yet.
 
 ### Try it
 
@@ -16,7 +18,8 @@ npm run build     # production build of the web app (~3,200 static pages)
 npm start         # http://localhost:3000
 ```
 
-(`npm run dev` for a dev server with hot reload; the service worker only runs in `npm start`.)
+(`npm run dev` for a dev server with hot reload; the service worker only runs in `npm start`,
+and dev mode unregisters a worker left over from an `npm start` run on the same address.)
 
 ### What works
 
@@ -38,35 +41,118 @@ npm start         # http://localhost:3000
   - Ctrl+K (or `/`) search over units, ability names, keywords, enhancements, lores, rules.
   - Light/dark theme (system default + toggle), responsive down to 375px wide.
   - PWA: manifest + service worker (`public/sw.js`); visited pages work offline.
-- 47 tests pass, typecheck is clean (packages + web), Prettier is clean, production build passes.
+- **List builder engine** (`packages/roster`): builds and checks rosters from the
+  BattleScribe data generically (see "Phase 2 engine" below).
+- **List builder screens** (see "Phase 2 builder UI" below): My lists, New list, list editor.
+- 65 tests pass, typecheck is clean (packages + web), Prettier is clean, production build passes
+  (3,410 pages, including the `/data/*` JSON files).
 - Checked in the browser pane: home, Stormcast faction page, Gardus and Vanguard-Raptors
   warscrolls, tooltips (hover + tap), search, light theme at phone width, rules, RoR, manifestation.
+  Builder (dev and production server): created a Stormcast list, picked tactic cards and a
+  formation, a Regiment with Knight-Questor (General, heroic trait) + Reclusians (Reinforced: ×6,
+  280 pts), a Regiment of Renown, a second regiment (a second General and a second heroic trait
+  are correctly blocked), undo, reload (autosave), warscroll preview, phone width (no overflow).
 
 ### Not done / not verified
 
 - Offline mode wasn't tested by actually going offline (service worker registers and activates).
+- Builder: "Copy as text" wasn't clicked in the pane (clipboard); its output is covered by a test.
+  Only Stormcast was built by hand in the UI; other armies are covered by the engine tests.
 - No GitHub remote, so CI (`.github/workflows/ci.yml`) has never run.
+
+### Phase 2 engine (`packages/roster`)
+
+- `model.ts`: the saved roster (plain JSON: forces -> selections by entry id, number). No derived
+  data is stored; everything is recomputed, so lists survive data updates.
+- `catalog.ts`: definition lookups (root entries per catalogue incl. imported roots, children of
+  an entry through groups, child forces). Cached so object identity is stable.
+- `engine.ts` (`Evaluator`): node tree + modifier/condition evaluation in passes until stable
+  (hidden, categories incl. set-primary, costs, constraint values, error/warning messages,
+  `affects=self.entries...` modifiers from other selections, `scope=root-entry` modifiers,
+  repeats, local condition groups). About 1 ms for a typical list.
+- `check.ts`: `Checker` (constraints on entries, groups, forces, force categories, child
+  forces, cost limits -> readable `Issue`s) and `choices()` ("what can I add here", with
+  "limit reached" reasons; fixed-count models/weapons are not offered).
+- `edit.ts`: immutable edits (`createRoster`, `addForce`, `addSelection`, `remove`,
+  `setNumber`, `moveSelection`, `rename`) that run `normalize`: fills models/weapons from
+  parent-scoped min constraints (and doubles them for Reinforced), group defaults, a first option
+  for pick-one loadout slots, mandatory force entries (Battle Tactic Cards), RoR units.
+- Browser data: `npm run data:build` writes `generated/roster/`: `gamesystem.json` plus one
+  self-contained bundle per army (and one for Regiments of Renown), named by catalogue id,
+  ~130 KB gzipped each. Load: `hydrateFile` each file -> `new Dataset(gs, [army, ror?])` ->
+  `new Catalog(ds)`. `index.json` has the game system and RoR catalogue ids.
+- Verified by tests (`packages/roster/test`): a legal Stormcast list with 0 errors, Reinforced,
+  leader options (Knight-Questor -> Gryph-hounds, Questor Soulsworn, Ruination Chamber units),
+  regiment size (leader + 3, or + 4 with the General), one General, each enhancement type once
+  per army, points limit, faction terrain, RoR availability by alliance + auto-added units, the
+  Big Waaagh! AoR rule, missing entries, normalize is idempotent, every faction/AoR can start a
+  regiment, bundles give identical results to the full data.
+
+### Phase 2 builder UI (`apps/web`)
+
+- Routes: `/lists` (My lists: open, duplicate, delete), `/lists/new` (armies by alliance with
+  AoRs nested, Legends toggle, battle pack (newest by default), points 1000/1500/2000/custom),
+  `/lists/edit?id=<list id>` (one static page; the id is read on the client).
+- Data routes (`force-static`, prebuilt): `/data/roster/<file>.json` (engine bundles + index),
+  `/data/army/<slug>.json` (display data for the warscroll preview), `/data/unit-index.json`
+  (warscroll entry id -> army slug). Engine URLs carry `?v=<manifest.generatedAt>`.
+- `src/lib/builder/`: `catalog.ts` (fetch + hydrate + `Catalog`, cached per army),
+  `store.ts` (IndexedDB `realmforge` / `lists`), `view.ts` (evaluation -> army options,
+  forces, rows, issues placed on rows, addable forces), `text.ts` (plain-text export),
+  `history.ts` (undo/redo), `saved.ts` (saved record + summary), `types.ts`.
+- `src/components/builder/`: `NewList`, `MyLists`, `ListEditor` (header with name, points
+  bar, limit, legal/problems, undo/redo, copy as text; Army card; force cards; add Regiment /
+  Auxiliary / Regiment of Renown; problems panel that jumps to the row), `Options` (choices per
+  unit and per model, grouped; pick-one groups are radios that swap; counters only where the
+  data allows several), `Picker` (searchable grouped dialog), `WarscrollPreview` (side sheet).
+- Editing: every change is one undo step (Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y), autosaved 300 ms
+  later. New units open their options. Hidden from the Army card: upstream "Reference" entries
+  (battle trait printouts) and display-only "Configuration" toggles; "Allow Legends" is a
+  checkbox.
+- Engine additions for the UI: `forceChoices()` (child forces that can be added, with their
+  catalogue and "limit reached"), `swapSelection()` (replace in one step, no refill in
+  between), `Choice.blockedBy` ('entry' or 'group'); `isFixed` and `displayName` exported.
 
 ## Next steps
 
-1. Rest of Phase 1:
+1. **Import/export** (rest of Phase 2): official Warhammer app text format and New Recruit text
+   (both directions; match entries by name through `choices()`), JSON backup of all lists,
+   print/PDF view, server-free share links (compressed roster in the URL hash).
+2. Builder polish: drag-and-drop units between regiments (`moveSelection` exists), folders/tags
+   on My lists, enhancement/lore rules text inline (the display data has them by name), change
+   the battle pack of an existing list.
+3. Build a legal 2,000-point list for a few more armies in the UI (Big Waaagh!, a Legends army,
+   an AoR) to shake out data quirks the tests don't cover.
+4. Rest of Phase 1:
    - "Download everything for offline" button: precache all pages (or the army JSON + a
      client-rendered fallback) for use at events with no signal.
    - Universal core abilities (Rally, All-out Attack/Defence, Redeploy, Counter-charge, Covering
      Fire, At the Double, Power Through...) as our own paraphrased data in `packages/aos-data`
      (see DECISIONS.md); show them on the rules page. Needed for Phase 5 Battle View too.
-2. **Phase 2: list builder** (ask the user first). Start with the legality engine in a new
-   package (e.g. `packages/rules-engine`): evaluate BattleScribe constraints, modifiers and
-   conditions over a roster model, built on `@aos/bsdata`. See DATA.md "Regiment options" and
-   "Legality" for the encoding.
 
 ## Open questions / known issues
 
 - Points are the **base** points from the faction's entry link. Battle-pack-specific points
   modifiers aren't applied (seasonal variants are separate units flagged `conditional`).
 - `conditional: true` means "hidden by default upstream"; it doesn't say _when_ it's shown.
-  The Phase 2 engine will evaluate that.
-- Which factions may take each Regiment of Renown isn't extracted yet (see DATA.md). Phase 2.
+  The roster engine evaluates it (e.g. Relics of Sigmaron are visible in GHB 2025-26).
+- Which factions may take each Regiment of Renown: the engine knows (a candidate force with the
+  RoR catalogue under the army's force); the rules browser doesn't show it yet.
+- Some engine semantics were inferred, not documented upstream (see DECISIONS.md): evaluation
+  order, roster-scope counting across child forces, group conditions evaluated from the owning
+  selection. They give the expected results on everything tested so far; if a list disagrees
+  with New Recruit, check those first.
+- Path to Glory battle packs aren't supported by the builder (their catalogues are left out of
+  the bundles).
+- Builder: units inside a Regiment of Renown show no points (the RoR's cost is on the force).
+- Builder: Regiment of Renown points in the picker come from the display data (`core.json`) by
+  name, not from the engine.
+- Builder: the warscroll preview only finds units that are in an army file
+  (`unit-index.json`); RoR-only units (in `core.units`) have no preview button.
+- Dev server: the first burst of requests to the `/data/*` routes after a restart can 500 once
+  (a Next dev race while generating static params); a retry works. Production is prebuilt.
+- After `npm run data:build`, restart the dev server: `lib/data.ts` caches generated files per
+  process.
 - 18 faction heroes have no regiment options extracted (Anvil of Apotheosis custom heroes,
   some Legends, Gotrek/Shadow Queen/Lorai). Their options are in hidden rule text (`notes`).
 - Unit `notes` (hidden upstream rules, e.g. Anvil of Apotheosis options) are shown under "Notes"
@@ -119,3 +205,34 @@ npm start         # http://localhost:3000
   handles keywords inside bold and drops unbalanced markers.
 - Root scripts `dev`/`build`/`start`; CI builds the web app; `.claude/launch.json` for the
   preview pane.
+- Committed as `481e486`.
+
+### 2026-11-30: Session 1, continued (Phase 2: legality engine)
+
+- Studied the roster encoding: nested forces (battle pack -> Regiment / Auxiliary Units / one
+  force per Regiment of Renown with its own catalogue), leader-driven regiment options,
+  enhancements as groups under each hero, battle tactic cards as a mandatory root entry.
+- `@aos/bsdata`: `Dataset` no longer imports `node:fs` (`loadDataset` moved to
+  `@aos/bsdata/node`), so it runs in the browser. Fixed a parser bug: `<repeat repeats="N">`
+  lost its `repeats` attribute (it clashed with the `<repeats>` container name), so every
+  "+N per X" modifier applied 0 times. Added `stripForEngine`, `compactFile`/`hydrateFile`,
+  `bundleCatalogue` and `shape.ts` (container tables shared by the parser and hydrate).
+- New `packages/roster` (engine, checker, choices, edits, normalize) with 14 integration tests.
+- `data:build` now writes `generated/roster/` (engine bundles).
+- Not done: builder UI, storage, import/export.
+
+### 2026-11-30: Session 1, continued (Phase 2: builder screens)
+
+- `index.json` now lists battle packs (GHB 2024-25, 2025-26, 2026-27; Path to Glory left out)
+  and the child forces that use the Regiments of Renown catalogue (`RosterIndex` in the schema).
+- Web app: data routes, `lib/builder/*`, `components/builder/*`, `/lists`, `/lists/new`,
+  `/lists/edit`; "Lists" in the header; service worker v2 precaches the list pages and matches
+  the editor without its query string when offline.
+- Engine: `forceChoices`, `swapSelection`, `Choice.blockedBy`; `newId` works without
+  `crypto.randomUUID` (plain http on a LAN address).
+- Fixes found in the browser: Regiment wasn't offered (the raw RoR catalogue mentions its id in
+  profile modifiers; detection now uses the engine bundle); New Recruit's own UI help text shown
+  as an error (dropped); display-only toggles offered as army options (hidden); heroic traits
+  and formations not swappable (the one-per-army limit is on an outer group); header overflow at
+  375 px.
+- Tests: 65 (forceChoices, swapSelection/blockedBy, view model + text export on the bundles).

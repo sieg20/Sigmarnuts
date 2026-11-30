@@ -33,22 +33,28 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <ServiceWorker />
         <Providers glossary={getGlossary()}>
           <header className="sticky top-0 z-40 border-b border-border bg-bg/90 backdrop-blur">
-            <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4">
-              <Link href="/" className="mr-2 font-display text-lg font-bold tracking-wide">
+            <div className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-3 sm:gap-2 sm:px-4">
+              <Link href="/" className="mr-1 font-display text-lg font-bold tracking-wide sm:mr-2">
                 Realm<span className="text-accent">forge</span>
               </Link>
               <nav className="flex items-center gap-1 text-sm">
                 <Link
                   href="/"
-                  className="rounded-md px-2.5 py-1.5 text-muted hover:bg-surface-2 hover:text-text"
+                  className="rounded-md px-2 py-1.5 text-muted hover:bg-surface-2 hover:text-text sm:px-2.5"
                 >
                   Factions
                 </Link>
                 <Link
                   href="/rules"
-                  className="rounded-md px-2.5 py-1.5 text-muted hover:bg-surface-2 hover:text-text"
+                  className="rounded-md px-2 py-1.5 text-muted hover:bg-surface-2 hover:text-text sm:px-2.5"
                 >
                   Rules
+                </Link>
+                <Link
+                  href="/lists"
+                  className="rounded-md px-2 py-1.5 text-muted hover:bg-surface-2 hover:text-text sm:px-2.5"
+                >
+                  Lists
                 </Link>
               </nav>
               <div className="ml-auto flex items-center gap-1">

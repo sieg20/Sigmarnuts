@@ -96,7 +96,66 @@ later addition.
 Keyword and weapon-ability tooltips (Radix Tooltip) are controlled so a tap/click opens them;
 hover-only tooltips don't work on phones, which is where the app gets used at the table.
 
+## 2026-11-30: The list builder evaluates the BattleScribe data generically
+
+`packages/roster` implements BattleScribe's constraint/modifier/condition semantics instead of
+hand-coding AoS rules, so regiment options, Armies of Renown, Regiments of Renown, seasonal
+battle packs and new releases work from the data alone. Where the semantics aren't documented
+we chose (and tested against known-legal lists):
+
+- **Passes until stable.** Modifiers can depend on categories other modifiers add (a hero becomes
+  Regimental Leader, which adds Regimental Option to units in its force). Each node is
+  recomputed from its definition every pass; its own conditions see its in-progress state and
+  other nodes' latest states. This makes "the first hero in a regiment is its leader" stable.
+- **Modifiers from other selections apply first** (`affects=self.entries...`), then the
+  entry's own, so "hidden unless Regimental Option" sees the leader's option.
+- **Group conditions are evaluated from the selection that owns the group** (so
+  "parent instanceOf <battle pack>" on a group under a root entry works).
+- **Roster scope counts every force**, child forces included, whatever
+  `includeChildForces` says (otherwise "1 artefact per army" wouldn't span regiments).
+- **Units bought in multiples** (`number`): parent-scoped limits are per instance (5 weapons
+  for 5 models).
+- **Starting loadouts**: a required pick-one group with no default gets its first option, so a
+  new unit is legal and the user can swap; bigger picks (2 battle tactic cards) are left to the
+  user.
+
+## 2026-11-30: One self-contained engine bundle per army
+
+Catalogues link to libraries that link to more (Lores and Path to Glory link to every faction),
+so an army's link closure was ~8 MB / 750 KB gzipped. `bundleCatalogue` follows only the entry
+links reachable from the army's root entries, resolved from the army's scope, into one file with
+the army's id: ~1.3 MB / ~130 KB gzipped, plus the game system (62 KB gzipped). A test checks
+that bundles and the full data give identical results. Path to Glory catalogues are left out
+until Phase 7.
+
 ## 2026-11-30: `next-env.d.ts` is not committed
 
 Next 16 writes it with imports of generated route types under `.next/`. The web typecheck
 script runs `next typegen` first, so a fresh checkout typechecks without a build.
+
+## 2026-11-30: Lists live in IndexedDB; one static editor page
+
+Saved lists are plain `Roster` JSON in IndexedDB (`realmforge` / `lists`) with a small
+summary (army, battle pack, points, error count) so "My lists" doesn't load any engine data.
+Nothing derived is stored; the editor recomputes everything, so lists survive data updates.
+The editor is one static page, `/lists/edit?id=...`, not `/lists/[id]`: the app is
+statically generated and list ids only exist on the device, and the service worker can serve
+the one cached page for every id offline. Sync (Phase 4) will move the same records to a server.
+
+## 2026-11-30: The builder shows the data, minus another app's UI
+
+The builder shows what the data offers, with three filters, all data-driven where possible:
+upstream `Reference` entries and display-only `Configuration` toggles (`/^Hide /`) aren't
+offered; `add error` texts written for New Recruit's screens are dropped (they repeat a rule
+the engine reports in its own words); a group limited to 1 (per slot or per army) behaves like
+radio buttons, so picking another option swaps in one undo step (`swapSelection`) instead of
+making the user remove the first. Counters appear only where the data allows several of an
+entry in a slot.
+
+## 2026-11-30: Data URLs carry the data version
+
+The engine combines several files (game system + army + Regiments of Renown). The service
+worker serves them stale-while-revalidate, which after a data update could mix an old army file
+with a new game system for one load. Engine URLs therefore end in `?v=<generatedAt>`, so a
+rebuild means new cache keys. (The warscroll preview's display data isn't versioned; a stale
+preview is harmless.)

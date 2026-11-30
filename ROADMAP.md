@@ -38,11 +38,15 @@ Everything works on the device without an account until Phase 4.
 
 ## Phase 2: List builder
 
-- [ ] Legality engine: evaluate BattleScribe constraints/modifiers/conditions generically
+- [x] Legality engine: evaluate BattleScribe constraints/modifiers/conditions generically
       (regiment options, leaders, points cap, unique, enhancement limits, RoR, AoR, Legends),
-      with readable error messages
-- [ ] Builder UI: regiments, drag-and-drop, warscroll preview beside the list, undo/redo
-- [ ] Lists, folders, tags saved on the device (IndexedDB)
+      with readable error messages (`packages/roster`)
+- [x] Engine data for the browser: one self-contained bundle per army (~130 KB gzipped)
+- [x] Builder UI: regiments, leader-first unit picker, options/enhancements/loadouts, problems
+      panel, warscroll preview, undo/redo (`/lists`)
+- [ ] Drag-and-drop units between regiments
+- [x] Lists saved on the device (IndexedDB), duplicate/delete
+- [ ] Folders and tags for lists
 - [ ] Import/export: official Warhammer app text format, New Recruit text, PDF/print,
       server-free share links
 - **Done when:** a legal 2000-pt list can be built for any faction and the official app's text

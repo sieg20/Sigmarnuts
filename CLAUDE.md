@@ -42,8 +42,11 @@ data-source.json          pinned upstream repo + commit
 scripts/fetch-data.mjs    fetches upstream data into .data-cache/ (gitignored)
 packages/bsdata/          generic BattleScribe XML parser + id/link resolver (game-agnostic)
 packages/aos-data/        AoS extraction: zod schema, extractors, build script -> generated JSON
+packages/roster/          list builder engine: roster model, BattleScribe constraint/modifier
+                          evaluation, readable errors, "what can I add", edits (game-agnostic)
 apps/web/                 Next.js 16 app (App Router, Tailwind 4, Radix). Pages are statically
-                          generated from packages/aos-data/generated at build time
+                          generated from packages/aos-data/generated at build time; the list
+                          builder (/lists, src/lib/builder) runs the roster engine in the browser
 docs/                     PROGRESS, DECISIONS, DATA
 ```
 

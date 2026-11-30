@@ -2,11 +2,20 @@
  *
  * - Pages: network first, falling back to the cached copy (so data updates show when online).
  * - Next.js build assets (/_next/static, content-hashed): cache first.
- * - Other same-origin GETs (search index, icons): stale-while-revalidate.
+ * - Other same-origin GETs (search index, list builder data, icons): stale-while-revalidate.
  * Bump CACHE to drop old caches after incompatible changes.
  */
-const CACHE = 'realmforge-v1';
-const PRECACHE = ['/', '/rules', '/rules/regiments-of-renown', '/search-index.json', '/icon.svg'];
+const CACHE = 'realmforge-v2';
+const PRECACHE = [
+  '/',
+  '/rules',
+  '/rules/regiments-of-renown',
+  '/lists',
+  '/lists/new',
+  '/lists/edit',
+  '/search-index.json',
+  '/icon.svg',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -33,7 +42,13 @@ async function networkFirst(request) {
     if (response.ok) cache.put(request, response.clone());
     return response;
   } catch {
-    return (await cache.match(request)) || (await cache.match('/')) || Response.error();
+    // The list editor is one page for every list (?id=...), so match it without the query.
+    return (
+      (await cache.match(request)) ||
+      (await cache.match(request, { ignoreSearch: true })) ||
+      (await cache.match('/')) ||
+      Response.error()
+    );
   }
 }
 
