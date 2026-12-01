@@ -101,8 +101,9 @@ text), Legends units, and special characters (Gotrek, the Shadow Queen, Lorai).
 - **Universal manifestation lores**: `Lores.cat` shared group `Manifestation Lores`; the
   manifestation warscrolls are `.gst` `sharedSelectionEntries` of `type="unit"`.
 - **Not in the data:** the universal core abilities (Rally, All-out Attack/Defence, Redeploy,
-  Counter-charge, Covering Fire, At the Double, Power Through...). We must write these
-  ourselves (paraphrased, not copied) for Battle View.
+  Counter-charge, Covering Fire, At the Double, Power Through...). They are written by hand in
+  `src/core-abilities.ts` (paraphrased, not copied) and merged into `core.json`.
+- Upstream "Used By" on reaction abilities is parsed into `Ability.usedBy`.
 
 ## Regiments of Renown
 

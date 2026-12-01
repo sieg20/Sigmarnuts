@@ -10,6 +10,16 @@ export const metadata: Metadata = { title: 'Rules' };
 
 const CATEGORY_LABEL = { weapon: 'Weapon Abilities', terrain: 'Terrain', other: 'Other' } as const;
 
+const CORE_GROUPS = [
+  [
+    'core',
+    'Core abilities',
+    'Any unit can use these. Each unit can use at most 1 core ability per phase.',
+  ],
+  ['command', 'Commands', 'Cost command points (shown on the card).'],
+  ['magic', 'Magic and prayers', 'For Wizards and Priests.'],
+] as const;
+
 function Section({
   id,
   title,
@@ -34,6 +44,7 @@ export default function RulesPage() {
   const packs = [...core.battlePacks].filter((p) => p.kind === 'matched').reverse();
   const manifestationSlug = new Map(core.manifestations.map((m) => [m.name, m.slug]));
   const nav = [
+    ['core-abilities', 'Core Abilities'],
     ['glossary', 'Glossary'],
     ['keyword-abilities', 'Keyword Abilities'],
     ['battle-tactics', 'Battle Tactics'],
@@ -44,8 +55,8 @@ export default function RulesPage() {
     <div>
       <h1 className="font-display text-4xl font-bold">Rules</h1>
       <p className="mt-1 text-muted">
-        Core rules reference: weapon abilities, keyword abilities, battle tactic cards and universal
-        manifestations. See also{' '}
+        Core rules reference: core abilities and commands, weapon abilities, keyword abilities,
+        battle tactic cards and universal manifestations. See also{' '}
         <Link href="/rules/regiments-of-renown" className="text-link underline">
           Regiments of Renown
         </Link>
@@ -69,6 +80,43 @@ export default function RulesPage() {
           Regiments of Renown
         </Link>
       </nav>
+
+      <Section id="core-abilities" title="Core Abilities">
+        <p className="mb-4 max-w-3xl text-sm text-muted">
+          Summarised in our own words from the {core.coreAbilities.source}. Check the official rules
+          for exact wording.
+        </p>
+        {CORE_GROUPS.map(([group, title, blurb]) => (
+          <div key={group} className="mb-8">
+            <h3 className="font-display text-xl font-bold">{title}</h3>
+            <p className="mb-3 text-sm text-muted">{blurb}</p>
+            <div className="grid gap-3 md:grid-cols-2">
+              {core.coreAbilities.abilities
+                .filter((a) => a.group === group)
+                .map((a) => (
+                  <div
+                    key={a.ability.id}
+                    id={a.ability.id.replace(':', '-')}
+                    className="scroll-mt-28"
+                  >
+                    <AbilityCard ability={a.ability} note={a.note} />
+                  </div>
+                ))}
+            </div>
+          </div>
+        ))}
+        <h3 className="mb-3 font-display text-xl font-bold">How they work</h3>
+        <dl className="grid gap-3 md:grid-cols-2">
+          {core.coreAbilities.notes.map((n) => (
+            <div key={n.name} className="rounded-lg border border-border bg-surface p-3 text-sm">
+              <dt className="mb-1 font-display text-base font-bold">{n.name}</dt>
+              <dd className="leading-relaxed">
+                <RichText text={n.text} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </Section>
 
       <Section id="glossary" title="Glossary">
         {(['weapon', 'terrain', 'other'] as const).map((cat) => {

@@ -283,8 +283,28 @@ export const RegimentOfRenown = z.object({
 });
 export type RegimentOfRenown = z.infer<typeof RegimentOfRenown>;
 
+/** A universal ability every army can use (written by hand, see `src/core-abilities.ts`). */
+export const CoreAbility = z.object({
+  group: z.enum(['core', 'command', 'magic']),
+  ability: Ability,
+  /** A clarification shown under the card (a consequence of other rules, a recent change). */
+  note: z.string().optional(),
+});
+export type CoreAbility = z.infer<typeof CoreAbility>;
+
+export const CoreAbilities = z.object({
+  /** Which rules these follow. */
+  source: z.string(),
+  /** General rules the abilities depend on (command points, casting...). */
+  notes: z.array(z.object({ name: z.string(), text: z.string() })),
+  abilities: z.array(CoreAbility),
+});
+export type CoreAbilities = z.infer<typeof CoreAbilities>;
+
 export const Core = z.object({
   battlePacks: z.array(BattlePack),
+  /** Not in the upstream data: written in our own words. */
+  coreAbilities: CoreAbilities,
   keywordAbilities: z.array(KeywordAbility),
   rules: z.array(GlossaryRule),
   battleTacticCards: z.array(BattleTacticCard),
@@ -297,7 +317,7 @@ export const Core = z.object({
 });
 export type Core = z.infer<typeof Core>;
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 /** `generated/roster/index.json`: what the list builder needs before loading an army's data. */
 export const RosterIndex = z.object({

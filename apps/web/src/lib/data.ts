@@ -63,6 +63,19 @@ export function getGlossary(): Glossary {
     }
   }
   for (const r of core.rules) entries[r.name.toLowerCase()] = { name: r.name, text: r.text };
+  // Core abilities, so ^^Run^^ or ^^Fight^^ in rules text explains itself.
+  for (const { ability: a } of core.coreAbilities.abilities) {
+    const who = a.declare ?? a.usedBy;
+    entries[a.name.toLowerCase()] ??= {
+      name: a.cost ? `${a.name} (${a.cost} CP)` : a.name,
+      text: `${
+        who
+          ? `${who}
+`
+          : ''
+      }${a.effect}`,
+    };
+  }
   return entries;
 }
 

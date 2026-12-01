@@ -62,8 +62,14 @@ authority for what a list may contain.
 ## 2026-11-30: Write the universal core abilities ourselves
 
 Rally, All-out Attack, Redeploy and the other core abilities aren't in the upstream data. Battle
-View needs them, so we'll write short paraphrased versions (not copied rules text) in
-`packages/aos-data` when Phase 1/5 needs them.
+View needs them, so we write short paraphrased versions (not copied rules text) in
+`packages/aos-data`.
+
+Done 2026-12-01 in `src/core-abilities.ts`: hand-written TypeScript (not JSON) so the shape is
+type-checked against the `Ability` schema and the existing ability cards render them. They
+follow the current rules only (2026-27 Commands/Magic), with the source named in the data and on
+the page; keeping per-battle-pack versions isn't worth it until Battle View needs older packs.
+Keywords use the upstream markup (`**^^Wizard^^**`) so tooltips work the same way.
 
 ## 2026-11-30: Data diffs use git worktrees of the upstream checkout
 

@@ -42,6 +42,7 @@ const army = (units: Unit[]): Army => ({
 
 const core: Core = {
   battlePacks: [],
+  coreAbilities: { source: '', notes: [], abilities: [] },
   keywordAbilities: [],
   rules: [],
   battleTacticCards: [],

@@ -3,7 +3,7 @@ import { abilityHeader, abilityTone } from '@/lib/format';
 import { RichText } from './RichText';
 
 /** An ability as a warscroll-style card with a coloured timing band. */
-export function AbilityCard({ ability }: { ability: Ability }) {
+export function AbilityCard({ ability, note }: { ability: Ability; note?: string }) {
   const tone = abilityTone(ability);
   const header = abilityHeader(ability);
   const value =
@@ -26,6 +26,12 @@ export function AbilityCard({ ability }: { ability: Ability }) {
             <RichText text={ability.declare} />
           </p>
         )}
+        {ability.usedBy && (
+          <p>
+            <span className="font-semibold">Used by: </span>
+            <RichText text={ability.usedBy} />
+          </p>
+        )}
         {ability.effect && (
           <p>
             <span className="font-semibold">Effect: </span>
@@ -44,6 +50,7 @@ export function AbilityCard({ ability }: { ability: Ability }) {
             <span className="keyword">{ability.keywords.join(', ')}</span>
           </p>
         )}
+        {note && <p className="border-t border-border pt-1.5 text-xs text-muted">{note}</p>}
       </div>
     </article>
   );

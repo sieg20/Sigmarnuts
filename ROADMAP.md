@@ -33,7 +33,7 @@ Everything works on the device without an account until Phase 4.
 - [x] Core rules pages: glossary, keyword abilities, battle tactics, universal manifestations,
       Regiments of Renown
 - [ ] "Download everything for offline" option (precache all pages)
-- [ ] Universal core abilities (Rally, All-out Attack...) written in our own words
+- [x] Universal core abilities (Rally, All-out Attack...) written in our own words
 - **Done when:** every warscroll has its own fast page and search works offline
 
 ## Phase 2: List builder

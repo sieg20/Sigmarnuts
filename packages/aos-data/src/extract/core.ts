@@ -3,6 +3,7 @@
  * ability / terrain glossary, battle tactic cards, universal manifestation lores and
  * Regiments of Renown.
  */
+import { coreAbilities } from '../core-abilities.ts';
 import type {
   Condition,
   ConditionGroup,
@@ -263,6 +264,7 @@ export function extractCore(ctx: ExtractContext, armies: Army[]): Core {
   const { regiments, units } = regimentsOfRenown(ctx, armies);
   return {
     battlePacks: packs,
+    coreAbilities: coreAbilities(),
     keywordAbilities: keywordAbilities(ctx),
     rules: glossary(ctx),
     battleTacticCards: battleTacticCards(ctx, packs),

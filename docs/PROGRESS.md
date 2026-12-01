@@ -2,12 +2,13 @@
 
 The live handoff document. **Update it at the end of every session.**
 
-## Current status (2026-11-30)
+## Current status (2026-12-01)
 
-**Phase 0 is complete. Phase 1 (rules browser) is usable (2 smaller items left). Phase 2 (list
+**Phase 0 is complete. Phase 1 (rules browser) is usable (1 item left: offline download). Phase 2 (list
 builder) is usable: the legality engine (`packages/roster`), its browser data and the builder
 screens (`/lists`) work; import/export, drag-and-drop and folders/tags are next.** Phase 1 is
-committed (`481e486`); the Phase 2 work is not committed yet.
+committed (`481e486`), Phase 2 so far as `5dbf0d5`; the core abilities work is not committed
+yet.
 
 ### Try it
 
@@ -34,17 +35,19 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
   - Warscroll page: stats (incl. ward), ranged/melee weapon tables (rend shown as -1),
     ability cards coloured by type, regiment options, keywords, models/base sizes, "Also in"
     links to other armies with the same warscroll.
-  - Rules: glossary, keyword abilities, battle tactics by battle pack, universal manifestation
+  - Rules: core abilities, commands and magic abilities (written in our own words, 2026-27
+    rules), glossary, keyword abilities, battle tactics by battle pack, universal manifestation
     lores (+ warscrolls at `/rules/unit/<slug>`), Regiments of Renown page.
-  - Tooltips for keywords (Ward, Fly) and weapon abilities (Crit, Anti-X, Charge...), on hover,
-    focus and tap.
+  - Tooltips for keywords (Ward, Fly), weapon abilities (Crit, Anti-X, Charge...) and core
+    abilities named in rules text (Run, Shoot, Charge, Fight...), on hover, focus and tap.
+  - Ability cards show "Used by" for reactions (it was parsed but not shown before).
   - Ctrl+K (or `/`) search over units, ability names, keywords, enhancements, lores, rules.
   - Light/dark theme (system default + toggle), responsive down to 375px wide.
   - PWA: manifest + service worker (`public/sw.js`); visited pages work offline.
 - **List builder engine** (`packages/roster`): builds and checks rosters from the
   BattleScribe data generically (see "Phase 2 engine" below).
 - **List builder screens** (see "Phase 2 builder UI" below): My lists, New list, list editor.
-- 65 tests pass, typecheck is clean (packages + web), Prettier is clean, production build passes
+- 68 tests pass, typecheck is clean (packages + web), Prettier is clean, production build passes
   (3,410 pages, including the `/data/*` JSON files).
 - Checked in the browser pane: home, Stormcast faction page, Gardus and Vanguard-Raptors
   warscrolls, tooltips (hover + tap), search, light theme at phone width, rules, RoR, manifestation.
@@ -123,12 +126,8 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
    the battle pack of an existing list.
 3. Build a legal 2,000-point list for a few more armies in the UI (Big Waaagh!, a Legends army,
    an AoR) to shake out data quirks the tests don't cover.
-4. Rest of Phase 1:
-   - "Download everything for offline" button: precache all pages (or the army JSON + a
-     client-rendered fallback) for use at events with no signal.
-   - Universal core abilities (Rally, All-out Attack/Defence, Redeploy, Counter-charge, Covering
-     Fire, At the Double, Power Through...) as our own paraphrased data in `packages/aos-data`
-     (see DECISIONS.md); show them on the rules page. Needed for Phase 5 Battle View too.
+4. Rest of Phase 1: "Download everything for offline" button: precache all pages (or the army
+   JSON + a client-rendered fallback) for use at events with no signal.
 
 ## Open questions / known issues
 
@@ -160,6 +159,9 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
 - 83 upstream texts have unbalanced `**`/`^^` markup; the parser drops the stray markers, so a
   few keywords in those texts render as plain text.
 - `core.keywordAbilities` has two "Activate Place of Power" variants with the same name.
+- Core abilities follow the 2026-27 Commands/Magic rules only. Older battle packs (GHB 2024-25,
+  2025-26) may have had different command wording (e.g. All-out Attack's save penalty); not
+  tracked. When a new handbook or rules update lands, re-check `src/core-abilities.ts`.
 - The upstream repo has no licence file. Ask the maintainers before any commercial use.
 - The test list "Decisive Lord-Veritant" was created on sigdex.io in the in-app browser
   during research (stored only in that browser's local storage). Harmless; delete it if you like.
@@ -236,3 +238,17 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
   and formations not swappable (the one-per-army limit is on an outer group); header overflow at
   375 px.
 - Tests: 65 (forceChoices, swapSelection/blockedBy, view model + text export on the bundles).
+
+### 2026-12-01: Session 2 (Phase 1: core abilities)
+
+- Read the current core rules (Wahapedia in the browser pane; Wahapedia blocks automated
+  fetches and the official PDF is over the fetch tool's 10 MB limit) and wrote the 19 universal
+  abilities in our own words in `packages/aos-data/src/core-abilities.ts`: Normal Move, Run,
+  Retreat, Shoot, Charge, Fight (with pile-in); the 2026-27 commands (Rally, Magical
+  Intervention, Redeploy, At the Double, Covering Fire, Counter-charge (2 CP), Forward to
+  Victory, All-out Attack, All-out Defence, Power Through); Unbind, Banish Manifestation, Sacred
+  Rites; plus notes on command points, using commands, casting and chanting.
+- Schema v3: `Core.coreAbilities` (`CoreAbility`, `CoreAbilities`). Rules page has a Core
+  Abilities section (first in the nav, anchors `#core-<name>`); search and tooltips include them;
+  `AbilityCard` shows "Used by" and an optional note.
+- Tests: 68 (core abilities schema, coverage, costs, timings).

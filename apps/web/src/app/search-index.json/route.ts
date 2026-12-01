@@ -59,6 +59,20 @@ export function GET() {
   }
 
   const core = getCore();
+  for (const { group, ability: a } of core.coreAbilities.abilities)
+    docs.push({
+      id: a.id,
+      n: a.name,
+      t:
+        group === 'command'
+          ? 'Command'
+          : group === 'magic'
+            ? 'Core ability (magic)'
+            : 'Core ability',
+      s: a.timing?.raw ?? 'Core rules',
+      u: `/rules#${a.id.replace(':', '-')}`,
+      x: a.effect,
+    });
   for (const r of core.rules)
     docs.push({ id: `rule:${r.id}`, n: r.name, t: 'Rule', s: 'Core rules', u: '/rules#glossary' });
   for (const c of core.battleTacticCards)
