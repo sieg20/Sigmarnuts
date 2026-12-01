@@ -40,7 +40,11 @@ function maxOf(constraints: { type: string; scope: string; value: number; id: st
   return constraints.find((k) => k.type === 'max' && k.scope === 'parent');
 }
 
-function ChoiceButton({ node, choice }: { node: SelNode; choice: Choice }) {
+/**
+ * How a choice behaves in its slot and what picking it does: shared by the option buttons and
+ * the details sheet.
+ */
+export function useChoice(node: SelNode, choice: Choice) {
   const { cat, edit } = useEditor();
   const chosen = node.selections.filter((s) => s.data.entryId === choice.entryId);
   const count = chosen.reduce((t, s) => t + s.data.number, 0);
@@ -66,9 +70,9 @@ function ChoiceButton({ node, choice }: { node: SelNode; choice: Choice }) {
     count === 0 && choice.blocked && !(canSwap && choice.blockedBy === 'group')
       ? choice.blocked
       : undefined;
-  const points = choice.costs[POINTS] ?? 0;
 
-  const onClick = () => {
+  /** Pick it (swapping out the slot's current pick), or remove it if it's picked. */
+  const toggle = () => {
     if (count > 0) {
       if (required) return;
       edit((r) => chosen.reduce((acc, s) => remove(cat, acc, s.id), r));
@@ -88,6 +92,43 @@ function ChoiceButton({ node, choice }: { node: SelNode; choice: Choice }) {
     }
   };
 
+  return {
+    chosen,
+    count,
+    radio,
+    required,
+    canSwap,
+    stepper,
+    blocked,
+    points: choice.costs[POINTS] ?? 0,
+    toggle,
+  };
+}
+
+function InfoIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden>
+      <path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm7.25-1.5h1.5V12h-1.5V6.5ZM8 3.75a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z" />
+    </svg>
+  );
+}
+
+function ChoiceButton({
+  node,
+  choice,
+  onInfo,
+}: {
+  node: SelNode;
+  choice: Choice;
+  /** Show what the option does (absent when there's nothing to show). */
+  onInfo?: () => void;
+}) {
+  const { cat, edit } = useEditor();
+  const { chosen, count, radio, required, stepper, blocked, points, toggle } = useChoice(
+    node,
+    choice,
+  );
+
   const base =
     'flex min-h-9 items-center gap-2 rounded-md border px-2.5 py-1.5 text-left text-sm transition-colors';
   const tone =
@@ -101,7 +142,7 @@ function ChoiceButton({ node, choice }: { node: SelNode; choice: Choice }) {
     <div className="flex items-stretch gap-1">
       <button
         type="button"
-        onClick={onClick}
+        onClick={toggle}
         disabled={!!blocked}
         aria-pressed={count > 0}
         title={blocked ?? (required && count > 0 ? 'Pick another option to swap' : undefined)}
@@ -155,13 +196,24 @@ function ChoiceButton({ node, choice }: { node: SelNode; choice: Choice }) {
           </button>
         </div>
       )}
+      {onInfo && (
+        <button
+          type="button"
+          onClick={onInfo}
+          aria-label={`What ${choice.name} does`}
+          title="What it does"
+          className="flex w-9 shrink-0 items-center justify-center rounded-md border border-border text-muted hover:border-accent hover:text-accent"
+        >
+          <InfoIcon />
+        </button>
+      )}
     </div>
   );
 }
 
 /** Every option for a selection, grouped the way the data groups them. */
 export function Options({ nodeId }: { nodeId: string }) {
-  const { ev } = useEditor();
+  const { ev, details, showDetails } = useEditor();
   const node = ev.byId.get(nodeId);
   if (!node || node.kind !== 'selection') return null;
   const sections = sectionsFor(ev, node);
@@ -184,16 +236,44 @@ export function Options({ nodeId }: { nodeId: string }) {
               </div>
             )}
             <div className="space-y-3">
-              {[...groups].map(([name, list]) => (
-                <div key={name}>
-                  {name && <div className="mb-1 text-sm font-semibold">{displayName(name)}</div>}
-                  <div className="grid gap-1.5 sm:grid-cols-2">
-                    {list.map((c) => (
-                      <ChoiceButton key={c.entryId} node={s.node} choice={c} />
-                    ))}
+              {[...groups].map(([name, list]) => {
+                const described = list.filter((c) => details(c.entryId)).map((c) => c.entryId);
+                // "Compare all" shows the whole group; an option's (i) shows just that option.
+                const open = (entryIds: string[]) =>
+                  showDetails({
+                    title: displayName(name || s.node.state.name),
+                    nodeId: s.node.id,
+                    entryIds,
+                  });
+                return (
+                  <div key={name}>
+                    {(name || described.length > 1) && (
+                      <div className="mb-1 flex items-baseline justify-between gap-2">
+                        <div className="text-sm font-semibold">{name && displayName(name)}</div>
+                        {described.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => open(described)}
+                            className="shrink-0 text-sm text-link hover:underline"
+                          >
+                            Compare all
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    <div className="grid gap-1.5 sm:grid-cols-2">
+                      {list.map((c) => (
+                        <ChoiceButton
+                          key={c.entryId}
+                          node={s.node}
+                          choice={c}
+                          onInfo={details(c.entryId) ? () => open([c.entryId]) : undefined}
+                        />
+                      ))}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         );

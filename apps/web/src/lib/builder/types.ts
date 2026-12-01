@@ -38,5 +38,19 @@ export interface SavedList {
   };
 }
 
+/** Casting / chanting level from a warscroll's WIZARD (n) / PRIEST (n) keyword. */
+export interface CasterLevel {
+  wizard?: number;
+  priest?: number;
+}
+
+/** What the builder knows about every warscroll, by entry id (`/data/unit-index.json`). */
+export interface UnitIndex {
+  /** Which army file holds the warscroll (its slug). */
+  armies: Record<string, string>;
+  /** Wizards and priests only. */
+  casters: Record<string, CasterLevel>;
+}
+
 /** Points are the "points" cost type in the AoS game system. */
 export const POINTS = 'points';

@@ -45,6 +45,8 @@ Everything works on the device without an account until Phase 4.
 - [x] Engine data for the browser: one self-contained bundle per army (~130 KB gzipped)
 - [x] Builder UI: regiments, leader-first unit picker, options/enhancements/loadouts, problems
       panel, warscroll preview, undo/redo (`/lists`)
+- [x] Read before you pick: rules text for every battle formation, lore (+ the manifestations'
+      warscrolls), enhancement, battle tactic card and Regiment of Renown, with "Compare all"
 - [ ] Drag-and-drop units between regiments
 - [x] Lists saved on the device (IndexedDB), duplicate/delete
 - [ ] Folders and tags for lists

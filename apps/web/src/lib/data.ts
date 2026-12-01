@@ -5,7 +5,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Army, Core, GrandAlliance, Manifest, RosterIndex, Unit } from '@aos/aos-data/schema';
-import type { BuilderContext } from './builder/types';
+import type { BuilderContext, UnitIndex } from './builder/types';
 import type { Glossary } from './glossary';
 
 const DIR = join(process.cwd(), '../../packages/aos-data/generated');
@@ -92,13 +92,21 @@ export function readGeneratedFile(path: string): string {
   return readFileSync(join(DIR, path), 'utf8');
 }
 
-/** Which army file holds each warscroll, by entry id (base factions win over Armies of Renown). */
-export function getUnitIndex(): Record<string, string> {
-  const out: Record<string, string> = {};
+/**
+ * Which army file holds each warscroll (base factions win over Armies of Renown), and the
+ * wizard / priest level of each caster, by entry id.
+ */
+export function getUnitIndex(): UnitIndex {
+  const out: UnitIndex = { armies: {}, casters: {} };
   const armies = [...getAllArmies()].sort(
     (a, b) => Number(a.kind !== 'faction') - Number(b.kind !== 'faction'),
   );
-  for (const a of armies) for (const u of a.units) out[u.id] ??= a.slug;
+  for (const a of armies)
+    for (const u of a.units) {
+      if (out.armies[u.id]) continue;
+      out.armies[u.id] = a.slug;
+      if (u.wizard || u.priest) out.casters[u.id] = { wizard: u.wizard, priest: u.priest };
+    }
   return out;
 }
 

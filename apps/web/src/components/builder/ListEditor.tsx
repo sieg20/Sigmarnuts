@@ -16,11 +16,12 @@ import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Badge } from '@/components/Badge';
 import { loadCatalog } from '@/lib/builder/catalog';
+import { loadDetailIndex, loadUnitIndex, type DetailIndex } from '@/lib/builder/details';
 import { useHistory } from '@/lib/builder/history';
 import { armyOf, battlePackOf, toSaved } from '@/lib/builder/saved';
 import { getList, putList } from '@/lib/builder/store';
 import { listToText } from '@/lib/builder/text';
-import { POINTS, type BuilderContext, type SavedList } from '@/lib/builder/types';
+import { POINTS, type BuilderContext, type SavedList, type UnitIndex } from '@/lib/builder/types';
 import {
   buildView,
   CONFIGURATION,
@@ -31,10 +32,12 @@ import {
   type PlacedIssue,
   type SelectionView,
 } from '@/lib/builder/view';
-import { EditorContext, useEditor, type EditorApi } from './context';
+import { EditorContext, useEditor, type DetailsTarget, type EditorApi } from './context';
+import { CasterBadges } from './CasterBadges';
+import { DetailsSheet } from './DetailsSheet';
 import { hasOptions, Options } from './Options';
 import { Picker, type PickerItem } from './Picker';
-import { loadUnitIndex, WarscrollPreview } from './WarscrollPreview';
+import { WarscrollPreview } from './WarscrollPreview';
 
 /** Loads the saved list and its army's engine data, then shows the editor. */
 export function ListEditor({ ctx }: { ctx: BuilderContext }) {
@@ -81,14 +84,32 @@ function Editor({ ctx, saved, cat }: { ctx: BuilderContext; saved: SavedList; ca
   const view = useMemo(() => buildView(evaluation, ctx.index), [evaluation, ctx.index]);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [previewing, setPreviewing] = useState<{ entryId: string; name: string } | null>(null);
-  const [units, setUnits] = useState<Record<string, string> | null>(null);
+  const [units, setUnits] = useState<UnitIndex | null>(null);
+  const [detailIndex, setDetailIndex] = useState<DetailIndex | null>(null);
+  const [detailsTarget, setDetailsTarget] = useState<DetailsTarget | null>(null);
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
 
   useEffect(() => {
-    loadUnitIndex()
+    loadUnitIndex(ctx.dataVersion)
       .then(setUnits)
-      .catch(() => setUnits({}));
-  }, []);
+      .catch(() => setUnits({ armies: {}, casters: {} }));
+  }, [ctx.dataVersion]);
+
+  // What each option does: the army's display data (and its parent faction's, for an Army of
+  // Renown) plus the game-wide rules. Info buttons appear once it's loaded.
+  const armySlugs = useMemo(() => {
+    const a = armyOf(ctx, saved.roster);
+    return a ? [a.slug, ...(a.parent ? [a.parent] : [])] : [];
+  }, [ctx, saved.roster]);
+  useEffect(() => {
+    let live = true;
+    loadDetailIndex(armySlugs, ctx.dataVersion)
+      .then((d) => live && setDetailIndex(d))
+      .catch(() => live && setDetailIndex(new Map()));
+    return () => {
+      live = false;
+    };
+  }, [armySlugs, ctx.dataVersion]);
 
   // Autosave every change (the first render is what's already saved).
   const savedRef = useRef(saved);
@@ -136,9 +157,12 @@ function Editor({ ctx, saved, cat }: { ctx: BuilderContext; saved: SavedList; ca
       ev: evaluation.ev,
       edit: (fn) => setRoster(fn(roster)),
       preview: (entryId, name) => setPreviewing({ entryId, name }),
-      hasWarscroll: (entryId) => !!units?.[entryId],
+      hasWarscroll: (entryId) => !!units?.armies[entryId],
+      casterLevel: (entryId) => units?.casters[entryId],
+      details: (entryId) => detailIndex?.get(entryId),
+      showDetails: setDetailsTarget,
     }),
-    [cat, evaluation, roster, setRoster, units],
+    [cat, evaluation, roster, setRoster, units, detailIndex],
   );
 
   // Rows remember being opened or closed; unset rows use their default.
@@ -194,7 +218,12 @@ function Editor({ ctx, saved, cat }: { ctx: BuilderContext; saved: SavedList; ca
           <IssuesPanel issues={view.issues} onJump={(row) => setOpen(row, true)} />
         </aside>
       </div>
-      <WarscrollPreview target={previewing} onClose={() => setPreviewing(null)} />
+      <DetailsSheet target={detailsTarget} onClose={() => setDetailsTarget(null)} />
+      <WarscrollPreview
+        target={previewing}
+        version={ctx.dataVersion}
+        onClose={() => setPreviewing(null)}
+      />
     </EditorContext.Provider>
   );
 }
@@ -567,7 +596,7 @@ function ForceCard({
   setOpen: SetOpen;
   addAndOpen: AddAndOpen;
 }) {
-  const { cat, ev, edit, preview, hasWarscroll } = useEditor();
+  const { cat, ev, edit, preview, hasWarscroll, casterLevel } = useEditor();
   const [picking, setPicking] = useState(false);
   const node = ev.byId.get(force.id);
   const items: PickerItem[] = useMemo(() => {
@@ -580,6 +609,7 @@ function ForceCard({
       ),
       points: c.costs[POINTS],
       blocked: c.blocked,
+      badges: <CasterBadges level={casterLevel(c.def.entry.id)} />,
       extra: hasWarscroll(c.def.entry.id) ? (
         <button
           type="button"
@@ -597,7 +627,7 @@ function ForceCard({
         a.group.localeCompare(b.group) ||
         a.name.localeCompare(b.name),
     );
-  }, [picking, node, ev, force.id, cat, hasWarscroll, preview]);
+  }, [picking, node, ev, force.id, cat, hasWarscroll, preview, casterLevel]);
 
   const isRegiment = force.kind === 'regiment';
   const leaderless = isRegiment && force.selections.length === 0;
@@ -666,7 +696,7 @@ function AddForces({
   ctx: BuilderContext;
   addAndOpen: AddAndOpen;
 }) {
-  const { cat } = useEditor();
+  const { cat, details, showDetails } = useEditor();
   const [picking, setPicking] = useState(false);
   const plain = view.addable.filter((f) => f.kind !== 'renown');
   const renown = view.addable
@@ -711,6 +741,15 @@ function AddForces({
           group: '',
           points: ctx.renownPoints[f.name],
           blocked: f.blocked,
+          extra: details(f.entryId) ? (
+            <button
+              type="button"
+              onClick={() => showDetails({ title: 'Regiment of Renown', entryIds: [f.entryId] })}
+              className="shrink-0 rounded px-2 py-2 text-xs text-muted hover:bg-surface-2 hover:text-text"
+            >
+              Details
+            </button>
+          ) : undefined,
         }))}
         onPick={add}
       />

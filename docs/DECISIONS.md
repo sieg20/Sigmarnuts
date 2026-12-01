@@ -176,3 +176,16 @@ without it, the normal server build for `npm start` and the start script, unchan
 still writes its working files to `.next` during an export, so `needs-build.mjs` treats an
 export build (`.next/export-detail.json`) as stale rather than giving exports their own folder.
 Any URL not made by `next/link` or the router must use `withBase` (`src/lib/base-path.ts`).
+
+## 2026-12-02: Option details come from the display data, matched by entry id
+
+The builder explains options (formations, lores, enhancements, tactic cards, Regiments of
+Renown) with the same extracted data the rules pages use, not by parsing the engine bundles'
+profiles again: one rendering (ability cards, tactic tiers, warscrolls) and no second parser.
+The extracted option ids are the selection entry ids the engine offers, so the lookup is exact;
+tactic cards (merged by name across battle packs) record theirs in `entryIds`. Upstream rules
+text is shown as the rules pages already show it; only text we write ourselves must be in our
+own words. Options are explained in a side sheet with Choose buttons, rather than inline text,
+so the options panel stays compact and a whole group can be compared in one place. The army and
+core files are now fetched with `?v=` like the engine files, since a stale copy could miss
+fields the builder relies on.

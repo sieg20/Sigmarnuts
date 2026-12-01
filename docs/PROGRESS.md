@@ -34,7 +34,7 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
 
 - **Data** (`packages/aos-data/generated/`): 101 armies (27 factions + 74 Armies of Renown),
   3,061 unit entries, `core.json` (battle packs, keyword abilities, glossary, 12 battle tactic
-  cards, universal manifestations, 81 Regiments of Renown). 0 warnings. `npm run data:diff`
+  cards, universal manifestations, 84 Regiments of Renown). 0 warnings. `npm run data:diff`
   reports changes between upstream commits.
 - **Web app** (`apps/web`, Next.js 16):
   - Home: factions by Grand Alliance with unit/AoR counts.
@@ -55,7 +55,7 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
 - **List builder engine** (`packages/roster`): builds and checks rosters from the
   BattleScribe data generically (see "Phase 2 engine" below).
 - **List builder screens** (see "Phase 2 builder UI" below): My lists, New list, list editor.
-- 70 tests pass, typecheck is clean (packages + web), Prettier is clean, production build passes
+- 72 tests pass, typecheck is clean (packages + web), Prettier is clean, production build passes
   (3,410 pages, including the `/data/*` JSON files).
 - Checked in the browser pane: home, Stormcast faction page, Gardus and Vanguard-Raptors
   warscrolls, tooltips (hover + tap), search, light theme at phone width, rules, RoR, manifestation.
@@ -109,8 +109,21 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
   AoRs nested, Legends toggle, battle pack (newest by default), points 1000/1500/2000/custom),
   `/lists/edit?id=<list id>` (one static page; the id is read on the client).
 - Data routes (`force-static`, prebuilt): `/data/roster/<file>.json` (engine bundles + index),
-  `/data/army/<slug>.json` (display data for the warscroll preview), `/data/unit-index.json`
-  (warscroll entry id -> army slug). Engine URLs carry `?v=<manifest.generatedAt>`.
+  `/data/army/<slug>.json` (display data for the warscroll preview and option details),
+  `/data/core.json` (tactic cards, universal lores, Regiments of Renown), `/data/unit-index.json`
+  (`{ armies: entry id -> army slug, casters: entry id -> { wizard?, priest? } }`). All of
+  these URLs carry `?v=<manifest.generatedAt>`.
+- Unit pickers show "Wizard n" (blue) / "Priest n" (yellow) badges from the warscroll keyword
+  (`CasterBadges.tsx`, `PickerItem.badges`). It's the warscroll's level, so a list row doesn't
+  show it (an enhancement could change it).
+- Option details (`lib/builder/details.ts`, `components/builder/DetailsSheet.tsx`): an index
+  from entry id to formation / lore / enhancement / tactic card / Regiment of Renown, built from
+  the army file (+ the parent faction's for an AoR) and `core.json`. Options with details get an
+  (i) button (that option alone) and groups a "Compare all" link (every option in the group);
+  both open a side sheet with the rules and a Choose / Remove button (`useChoice` in
+  `Options.tsx`, shared with the option buttons). Choosing closes the sheet when it shows one
+  option or the slot takes one; comparing tactic cards keeps it open. Manifestation lores show
+  each manifestation's warscroll; the RoR picker has "Details" (that regiment alone).
 - `src/lib/builder/`: `catalog.ts` (fetch + hydrate + `Catalog`, cached per army),
   `store.ts` (IndexedDB `realmforge` / `lists`), `view.ts` (evaluation -> army options,
   forces, rows, issues placed on rows, addable forces), `text.ts` (plain-text export),
@@ -134,8 +147,8 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
    (both directions; match entries by name through `choices()`), JSON backup of all lists,
    print/PDF view, server-free share links (compressed roster in the URL hash).
 2. Builder polish: drag-and-drop units between regiments (`moveSelection` exists), folders/tags
-   on My lists, enhancement/lore rules text inline (the display data has them by name), change
-   the battle pack of an existing list.
+   on My lists, change the battle pack of an existing list. Option details could also cover
+   Slaves to Darkness marks/wargear and weapon loadouts (today: the unit's warscroll preview).
 3. Build a legal 2,000-point list for a few more armies in the UI (Big Waaagh!, a Legends army,
    an AoR) to shake out data quirks the tests don't cover.
 4. Rest of Phase 1: "Download everything for offline" button: precache all pages (or the army
@@ -143,6 +156,9 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
 
 ## Open questions / known issues
 
+- `npm run dev` only: opening a list right after the dev server starts can fail with
+  "Couldn't load army data (500)" while `/data/roster/[file]` compiles; reload. Static builds
+  are unaffected.
 - Points are the **base** points from the faction's entry link. Battle-pack-specific points
   modifiers aren't applied (seasonal variants are separate units flagged `conditional`).
 - `conditional: true` means "hidden by default upstream"; it doesn't say _when_ it's shown.
@@ -250,6 +266,42 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
   and formations not swappable (the one-per-army limit is on an outer group); header overflow at
   375 px.
 - Tests: 65 (forceChoices, swapSelection/blockedBy, view model + text export on the bundles).
+
+### 2026-12-02: Session 2, continued ((i) shows one option)
+
+- The user found (i) and "Compare all" redundant: (i) opened the whole group scrolled to the
+  option. Now (i) (and the RoR picker's "Details") shows only that option, "Compare all" the
+  group; choosing from a one-option sheet closes it. Checked in the app (Kill-pack (i) ->
+  Choose -> sheet closes, formation picked).
+
+### 2026-12-02: Session 2, continued (wizard / priest badges)
+
+- The user asked for wizard / priest indicators with their level in the unit selection list.
+  The unit index now carries casters' levels (all 592 WIZARD/PRIEST warscrolls have one) and is
+  fetched with `?v=` (its shape changed, so an old cached copy must not be read). Badges in the
+  leader / unit picker; checked in the app (Skaven: Grey Seer Wizard 1, Lord Skreech Wizard 2,
+  Plague Priest on Plague Furnace Priest 1), 375 px width, warscroll preview still works.
+- Seen in `npm run dev` only: the first load of a list can fail with "Couldn't load army data
+  (500)" (`SyntaxError: Unexpected end of JSON input` for `/data/roster/<file>.json`) while the
+  dev server compiles that route for 3 parallel requests; a reload works. Not seen in
+  `npm start` or on Pages (static files). Pre-existing (the 3 parallel fetches are old).
+
+### 2026-12-02: Session 2, continued (option details in the builder)
+
+- The user asked that nothing be picked blind: battle tactic cards, manifestation lores,
+  battle formations, artefacts, "anything". Added the details index + sheet (see "Phase 2
+  builder UI"): (i) per option, "Compare all" per group, Choose / Remove inside the sheet,
+  manifestation warscrolls, RoR "Details" in the picker.
+- Data: battle tactic cards now carry `entryIds` (the builder's ids differ from the card
+  profile id); the 3 single-unit Regiments of Renown (Mask of the Deceiver, Rogue Engine,
+  Cogfort Raiders) are now extracted (84, was 81), so they also appear on the RoR rules page.
+- `TacticCard` component shared by the rules page and the sheet; `WarscrollBody` exported from
+  `WarscrollPreview`; army/core fetches versioned (`?v=`) in `details.ts`.
+- Tests: 72. A sweep over all 101 armies checks every army option, Regiment of Renown and hero
+  enhancement has details; only The Iron March's "The Chant of Iron" doesn't (DATA.md).
+- Checked in the app (dev server): Skaven list, tactic cards Compare all + Choose, Manifestations
+  of Doom (i) with Bell of Doom's warscroll, Choose from the sheet, RoR Details over the picker,
+  375 px width. Not clicked: a hero's artefacts/heroic traits (same code; covered by the sweep).
 
 ### 2026-12-01: Session 2, continued (two builder bugs from the user)
 

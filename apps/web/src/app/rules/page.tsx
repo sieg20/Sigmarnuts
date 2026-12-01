@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { AbilityCard } from '@/components/AbilityCard';
 import { OptionCard } from '@/components/OptionCard';
 import { RichText } from '@/components/RichText';
+import { TacticCard } from '@/components/TacticCard';
 import { getCore } from '@/lib/data';
 import { titleCase } from '@/lib/format';
 
@@ -169,25 +170,7 @@ export default function RulesPage() {
               <h3 className="mb-3 font-display text-xl font-bold">{pack.name}</h3>
               <div className="grid gap-3 md:grid-cols-2">
                 {cards.map((c) => (
-                  <article
-                    key={c.id}
-                    className="rounded-xl border border-border bg-surface p-4 text-sm"
-                  >
-                    <h4 className="mb-2 font-display text-lg font-bold">{c.name}</h4>
-                    <ol className="space-y-2">
-                      {c.tiers.map((t) => (
-                        <li key={t.tier}>
-                          <span className="text-xs font-bold uppercase tracking-wide text-accent">
-                            {t.tier}
-                          </span>
-                          {t.title && <span className="font-semibold">: {t.title}</span>}
-                          <p className="leading-relaxed">
-                            <RichText text={t.text} />
-                          </p>
-                        </li>
-                      ))}
-                    </ol>
-                  </article>
+                  <TacticCard key={c.id} card={c} />
                 ))}
               </div>
             </div>

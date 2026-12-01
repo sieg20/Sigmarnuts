@@ -182,6 +182,17 @@ Cost types: `points` (pts), plus hidden `Destiny Points`, `Force Category - PTG`
 - Some entries repeat the same constraint: The Burning Head's Flaming Maw (Primal Energy lore)
   has two identical "min 1 / max 1 per parent" pairs. Anything applying constraints one by one
   must keep its count current between them.
+- Battle tactic cards: the card's `Battle Tactic Card` profile id is not the selection entry id
+  a roster stores, and each battle pack lists the cards as separate entries; match by entry id
+  (`BattleTacticCard.entryIds`), not by the profile id.
+- Most Regiments of Renown have a shared `Regiment of Renown: X` entry holding their abilities.
+  Single-unit regiments (Mask of the Deceiver, Rogue Engine, Cogfort Raiders) have none; their
+  rules are on the unit's warscroll. Their units are still found through the RoR catalogue's
+  entry links conditioned on the force id.
+- Display data option ids (formations, lores, enhancements) equal the selection entry ids the
+  roster engine offers, across all 101 armies, with one exception: The Iron March's prayer lore
+  is offered as its single prayer ("The Chant of Iron", `5088-...`), while the extracted lore
+  is "Prayer Lore: The Iron March" (`05ac-...`).
 
 ## Known quirks
 

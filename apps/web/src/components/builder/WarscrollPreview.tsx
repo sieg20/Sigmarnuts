@@ -1,6 +1,6 @@
 'use client';
 
-import type { Army, Unit } from '@aos/aos-data/schema';
+import type { Unit } from '@aos/aos-data/schema';
 import * as Dialog from '@radix-ui/react-dialog';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -8,28 +8,8 @@ import { AbilityGrid } from '@/components/AbilityCard';
 import { Badge } from '@/components/Badge';
 import { Term } from '@/components/Term';
 import { WeaponTable } from '@/components/WeaponTable';
-import { withBase } from '@/lib/base-path';
+import { loadArmy, loadUnitIndex } from '@/lib/builder/details';
 import { titleCase } from '@/lib/format';
-
-let unitIndex: Promise<Record<string, string>> | null = null;
-const armies = new Map<string, Promise<Army>>();
-
-/** Warscroll entry id -> army slug (fetched once). */
-export function loadUnitIndex(): Promise<Record<string, string>> {
-  unitIndex ??= fetch(withBase('/data/unit-index.json')).then((r) => r.json());
-  unitIndex.catch(() => (unitIndex = null));
-  return unitIndex;
-}
-
-function loadArmy(slug: string): Promise<Army> {
-  let p = armies.get(slug);
-  if (!p) {
-    p = fetch(withBase(`/data/army/${slug}.json`)).then((r) => r.json());
-    p.catch(() => armies.delete(slug));
-    armies.set(slug, p);
-  }
-  return p;
-}
 
 function Stat({ label, value }: { label: string; value?: string }) {
   if (!value) return null;
@@ -46,9 +26,12 @@ function Stat({ label, value }: { label: string; value?: string }) {
 /** A unit's warscroll in a side sheet, so you can read it without leaving the list. */
 export function WarscrollPreview({
   target,
+  version,
   onClose,
 }: {
   target: { entryId: string; name: string } | null;
+  /** Data version (keeps cached army files in step with the engine data). */
+  version: string;
   onClose: () => void;
 }) {
   const [state, setState] = useState<
@@ -59,11 +42,11 @@ export function WarscrollPreview({
     if (!target) return;
     let live = true;
     setState({ status: 'loading' });
-    loadUnitIndex()
+    loadUnitIndex(version)
       .then(async (idx) => {
-        const slug = idx[target.entryId];
+        const slug = idx.armies[target.entryId];
         if (!slug) return { status: 'missing' as const };
-        const unit = (await loadArmy(slug)).units.find((u) => u.id === target.entryId);
+        const unit = (await loadArmy(slug, version)).units.find((u) => u.id === target.entryId);
         return unit ? { status: 'ok' as const, unit, slug } : { status: 'missing' as const };
       })
       .catch(() => ({ status: 'missing' as const }))
@@ -71,7 +54,7 @@ export function WarscrollPreview({
     return () => {
       live = false;
     };
-  }, [target]);
+  }, [target, version]);
 
   return (
     <Dialog.Root open={!!target} onOpenChange={(o) => !o && onClose()}>
@@ -90,7 +73,12 @@ export function WarscrollPreview({
             {state.status === 'missing' && (
               <p className="text-muted">No warscroll found for this entry.</p>
             )}
-            {state.status === 'ok' && <Body unit={state.unit} slug={state.slug} />}
+            {state.status === 'ok' && (
+              <WarscrollBody
+                unit={state.unit}
+                href={`/army/${state.slug}/unit/${state.unit.slug}`}
+              />
+            )}
           </div>
         </Dialog.Content>
       </Dialog.Portal>
@@ -98,7 +86,8 @@ export function WarscrollPreview({
   );
 }
 
-function Body({ unit, slug }: { unit: Unit; slug: string }) {
+/** A compact warscroll: stats, weapons, abilities, keywords and a link to the full page. */
+export function WarscrollBody({ unit, href }: { unit: Unit; href: string }) {
   const ranged = unit.weapons.filter((w) => w.type === 'ranged');
   const melee = unit.weapons.filter((w) => w.type === 'melee');
   return (
@@ -130,7 +119,7 @@ function Body({ unit, slug }: { unit: Unit; slug: string }) {
           </Term>
         ))}
       </div>
-      <Link href={`/army/${slug}/unit/${unit.slug}`} className="text-sm text-link hover:underline">
+      <Link href={href} className="text-sm text-link hover:underline">
         Open the full warscroll
       </Link>
     </>

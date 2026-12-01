@@ -249,6 +249,8 @@ export type KeywordAbility = z.infer<typeof KeywordAbility>;
 
 export const BattleTacticCard = z.object({
   id: z.string(),
+  /** The card's selection entry ids (one per battle pack that lists it), as a list stores them. */
+  entryIds: z.array(z.string()),
   name: z.string(),
   tiers: z.array(
     z.object({

@@ -9,6 +9,8 @@ export interface PickerItem {
   group: string;
   points?: number;
   blocked?: string;
+  /** Tags shown after the name (e.g. "Wizard 2"). */
+  badges?: ReactNode;
   /** Extra controls on the row (e.g. a warscroll preview button). */
   extra?: ReactNode;
 }
@@ -98,7 +100,10 @@ export function Picker({
                         className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-md px-2 py-2 text-left hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
                       >
                         <span className="min-w-0">
-                          <span className="block font-medium leading-tight">{i.name}</span>
+                          <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 font-medium leading-tight">
+                            {i.name}
+                            {i.badges}
+                          </span>
                           {i.blocked && (
                             <span className="block text-xs text-muted">{i.blocked}</span>
                           )}

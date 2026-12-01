@@ -132,6 +132,7 @@ function battleTacticCards(ctx: ExtractContext, packs: BattlePack[]): BattleTact
         if (existing) {
           for (const s of packSlugs)
             if (!existing.battlePacks.includes(s)) existing.battlePacks.push(s);
+          if (!existing.entryIds.includes(e.id)) existing.entryIds.push(e.id);
           continue;
         }
         const tiers = p.characteristics
@@ -146,7 +147,13 @@ function battleTacticCards(ctx: ExtractContext, packs: BattlePack[]): BattleTact
                 }
               : { tier: c.name, title: '', text: c.value };
           });
-        cards.set(p.name, { id: p.id, name: p.name, tiers, battlePacks: [...packSlugs] });
+        cards.set(p.name, {
+          id: p.id,
+          entryIds: [e.id],
+          name: p.name,
+          tiers,
+          battlePacks: [...packSlugs],
+        });
       }
     }
   }
@@ -206,13 +213,15 @@ function regimentsOfRenown(
   );
   const out: RegimentOfRenown[] = [];
   for (const force of ctx.ds.gameSystem.forceEntries) {
+    // Most regiments have a "Regiment of Renown: X" entry with their abilities. Single-unit ones
+    // (Mask of the Deceiver, Rogue Engine...) have none: their rules are on the warscroll.
     const abilityEntry = abilityEntries.find((e) =>
       conditionChildIds([...e.modifiers, ...e.modifierGroups]).has(force.id),
     );
-    if (!abilityEntry) continue;
 
     const abilities: Ability[] = [];
-    for (const p of abilityEntry.profiles) if (isAbilityProfile(p)) abilities.push(toAbility(p));
+    for (const p of abilityEntry?.profiles ?? [])
+      if (isAbilityProfile(p)) abilities.push(toAbility(p));
 
     const units: RegimentOfRenown['units'] = [];
     for (const link of rorCat.entryLinks) {
@@ -233,6 +242,7 @@ function regimentsOfRenown(
         units.push({ id: link.targetId, name: target?.name ?? link.name, count, army });
       }
     }
+    if (!abilityEntry && !units.length) continue; // not a Regiment of Renown
     if (!units.length) ctx.warnings.push(`Regiment of Renown "${force.name}": no units found`);
 
     const name = cleanName(force.name);

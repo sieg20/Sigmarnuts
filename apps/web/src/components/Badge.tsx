@@ -4,6 +4,8 @@ const VARIANTS = {
   neutral: 'bg-surface-2 text-muted',
   accent: 'bg-accent text-accent-contrast',
   points: 'bg-[var(--tone-red)] text-white',
+  wizard: 'bg-[var(--tone-blue)] text-white',
+  priest: 'bg-[var(--tone-yellow)] text-black',
 } as const;
 
 export function Badge({

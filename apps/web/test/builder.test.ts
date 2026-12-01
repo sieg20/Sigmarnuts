@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { RosterIndex } from '@aos/aos-data/schema';
+import type { Army, Core, RosterIndex } from '@aos/aos-data/schema';
 import { Dataset, hydrateFile, type Catalogue, type GameSystem } from '@aos/bsdata';
 import {
   addForce,
@@ -16,6 +16,7 @@ import {
   evaluate,
   type Roster,
 } from '@aos/roster';
+import { buildDetailIndex } from '../src/lib/builder/details';
 import { listToText } from '../src/lib/builder/text';
 import { buildView } from '../src/lib/builder/view';
 
@@ -126,5 +127,78 @@ describe.skipIf(!hasData)('list builder view (generated bundles)', () => {
     expect(text).toContain('Regiment 1 [240]');
     expect(text).toContain('  Knight-Questor [100]: General');
     expect(text).toContain('  Reclusians (3) [140]');
+  });
+
+  /** The detail index a list of this army gets in the browser. */
+  const detailsFor = (slug: string, parent?: string) => {
+    const army = (s: string): Army =>
+      JSON.parse(readFileSync(join(dir, `../armies/${s}.json`), 'utf8'));
+    const core: Core = JSON.parse(readFileSync(join(dir, '../core.json'), 'utf8'));
+    return buildDetailIndex([army(slug), ...(parent ? [army(parent)] : [])], core);
+  };
+
+  it('describes every army option, enhancement and Regiment of Renown in every army', () => {
+    const manifest = JSON.parse(readFileSync(join(dir, '../manifest.json'), 'utf8'));
+    const gs = read('gamesystem');
+    const ror = read(index.regimentsOfRenownId!);
+    const missing: string[] = [];
+    for (const a of manifest.armies as {
+      id: string;
+      slug: string;
+      name: string;
+      parent?: string;
+    }[]) {
+      const details = detailsFor(a.slug, a.parent);
+      const enhancementTables = new Set(
+        [a.slug, a.parent]
+          .filter((s): s is string => !!s)
+          .flatMap(
+            (s) => JSON.parse(readFileSync(join(dir, `../armies/${s}.json`), 'utf8')).enhancements,
+          )
+          .map((t: { name: string }) => t.name),
+      );
+      const c = new Catalog(
+        new Dataset(hydrateFile<GameSystem>(structuredClone(gs)), [
+          hydrateFile<Catalogue>(read(a.id)),
+          hydrateFile<Catalogue>(structuredClone(ror)),
+        ]),
+      );
+      const check = (x: { name: string; entryId: string }) => {
+        if (!details.has(x.entryId)) missing.push(`${a.name}: ${x.name}`);
+      };
+      let r = newList(c, a.id);
+      const top = buildView(evaluate(c, r), index).topId;
+      for (const x of choices(evaluate(c, r).ev, top))
+        r = addSelection(c, r, top, x.entryId).roster;
+      const view = buildView(evaluate(c, r), index);
+      const ev = evaluate(c, r).ev;
+      // Battle formation, spell / prayer / manifestation lores, battle tactic cards.
+      for (const s of view.armyOptions) choices(ev, s.id).forEach(check);
+      view.addable.filter((f) => f.kind === 'renown').forEach(check);
+      // Heroic traits, artefacts and other enhancements, on the heroes a regiment can start with.
+      const reg = view.addable.find((f) => f.kind === 'regiment');
+      if (!reg) continue;
+      const f = addForce(c, r, top, reg.entryId, reg.catalogueId);
+      for (const h of choices(evaluate(c, f.roster).ev, f.id)) {
+        const added = addSelection(c, f.roster, f.id, h.entryId);
+        for (const x of choices(evaluate(c, added.roster).ev, added.id))
+          if (enhancementTables.has(x.groups[0] ?? '')) check(x);
+      }
+    }
+    // The Iron March offers its one prayer (not the lore) as the choice; see DATA.md.
+    expect([...new Set(missing)]).toEqual(['Cities of Sigmar - The Iron March: The Chant of Iron']);
+  });
+
+  it('shows what a manifestation lore summons, faction and universal', () => {
+    const skaven = detailsFor('skaven');
+    const summons = (name: string) => {
+      const d = [...skaven.values()].find((x) => x.kind === 'option' && x.option.name === name);
+      return d?.kind === 'option' ? d.summons.map((s) => [s.unit.name, s.href]) : undefined;
+    };
+    expect(summons('Manifestations of Doom')).toEqual(
+      expect.arrayContaining([['Bell of Doom', '/army/skaven/unit/bell-of-doom']]),
+    );
+    expect(summons('Primal Energy')?.map(([n]) => n)).toContain('The Burning Head');
+    expect(summons('Primal Energy')?.[0]?.[1]).toMatch(/^\/rules\/unit\//);
   });
 });
