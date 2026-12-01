@@ -123,10 +123,16 @@ describe.skipIf(!hasData)('list builder view (generated bundles)', () => {
       armyName: 'Stormcast Eternals',
       battlePack: pack.name,
     });
-    expect(text).toContain(`Stormcast Eternals · ${pack.name} · 240/2000 pts`);
-    expect(text).toContain('Regiment 1 [240]');
-    expect(text).toContain('  Knight-Questor [100]: General');
-    expect(text).toContain('  Reclusians (3) [140]');
+    // The official app's layout: the General's regiment first, enhancements etc. under units.
+    expect(text.split('\n').slice(0, 5)).toEqual([
+      'Test list 240/2000 pts',
+      '',
+      'Stormcast Eternals',
+      pack.name,
+      'Drops: 1',
+    ]);
+    expect(text).toContain("General's Regiment\n• Knight-Questor (100)\n    • General\n");
+    expect(text).toContain('• Reclusians (140)');
   });
 
   /** The detail index a list of this army gets in the browser. */

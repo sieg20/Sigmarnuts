@@ -36,6 +36,11 @@ export interface SelectionView {
   models: number;
   /** Options picked inside it (upgrades, enhancements, weapon choices), "Name ×n". */
   details: string[];
+  /**
+   * Its direct picks only (a lore, not the lore's spells; the chosen tactic cards). Used for
+   * army options.
+   */
+  picks: string[];
   issues: PlacedIssue[];
 }
 
@@ -109,6 +114,9 @@ function selectionView(
     }
   };
   visit(n, 0);
+  const picks = n.selections
+    .filter((c) => !c.state.hidden && !isModel(c) && c.state.name !== 'General')
+    .map((c) => (c.data.number > 1 ? `${c.state.name} ×${c.data.number}` : c.state.name));
   return {
     id: n.id,
     name: n.state.name,
@@ -119,6 +127,7 @@ function selectionView(
     general,
     models,
     details,
+    picks,
     issues: issues.get(n.id) ?? [],
   };
 }

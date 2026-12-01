@@ -48,6 +48,23 @@
   color-scheme: dark;
 }
 
+/* Paper is white: print in the light colours whatever the theme. */
+@media print {
+  :root,
+  :root[data-theme='dark'] {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #f3f1ec;
+    --border: #cfc8b9;
+    --text: #000000;
+    --muted: #4f4a40;
+    --accent: #8a5f10;
+    --accent-contrast: #ffffff;
+    --link: #000000;
+    color-scheme: light;
+  }
+}
+
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);

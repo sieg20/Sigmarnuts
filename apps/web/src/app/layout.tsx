@@ -33,7 +33,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="min-h-dvh">
         <ServiceWorker />
         <Providers glossary={getGlossary()}>
-          <header className="sticky top-0 z-40 border-b border-border bg-bg/90 backdrop-blur">
+          <header className="sticky top-0 z-40 border-b border-border bg-bg/90 backdrop-blur print:hidden">
             <div className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-3 sm:gap-2 sm:px-4">
               <Link href="/" className="mr-1 font-display text-lg font-bold tracking-wide sm:mr-2">
                 Realm<span className="text-accent">forge</span>
@@ -64,8 +64,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               </div>
             </div>
           </header>
-          <main className="mx-auto max-w-6xl px-4 pb-16 pt-6">{children}</main>
-          <footer className="border-t border-border py-6 text-center text-xs text-muted">
+          <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 print:max-w-none print:p-0">
+            {children}
+          </main>
+          <footer className="border-t border-border py-6 text-center text-xs text-muted print:hidden">
             Unofficial fan project, not affiliated with Games Workshop. Rules data from{' '}
             <a className="text-link underline" href="https://github.com/opengameproject/aos-data">
               opengameproject/aos-data

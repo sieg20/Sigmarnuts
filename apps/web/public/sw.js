@@ -7,7 +7,7 @@
  * to this file's folder.
  * Bump CACHE to drop old caches after incompatible changes.
  */
-const CACHE = 'realmforge-v3';
+const CACHE = 'realmforge-v4';
 const BASE = new URL('./', self.location).pathname.replace(/\/$/, '');
 const PRECACHE = [
   '/',
@@ -16,6 +16,8 @@ const PRECACHE = [
   '/lists',
   '/lists/new',
   '/lists/edit',
+  '/lists/import',
+  '/lists/print',
   '/search-index.json',
   '/icon.svg',
 ].map((p) => BASE + p);

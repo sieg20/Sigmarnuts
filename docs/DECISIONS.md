@@ -189,3 +189,16 @@ own words. Options are explained in a side sheet with Choose buttons, rather tha
 so the options panel stays compact and a whole group can be compared in one place. The army and
 core files are now fetched with `?v=` like the engine files, since a stale copy could miss
 fields the builder relies on.
+
+## 2026-12-02: Import/export: the official app's text layout, names matched through the engine
+
+The list text we write and read is the layout the official app exports, because that's what
+players paste into chats and send to tournaments, and other tools already read it. We write our
+own footer ("Created with Realmforge"), never the official app's. Import doesn't trust the
+text: every line is placed by name through `choices()` (so the engine decides what's allowed),
+points come from the data (a difference is reported), and lines that match nothing are listed
+for the user instead of guessed. The army is found from the header when it's named, otherwise
+the user picks it. Share links carry the whole list in the URL fragment (deflate + base64url,
+entry ids and counts only), so they work on GitHub Pages with no server and the list never
+reaches one; a version prefix (`1.`) leaves room to change the packing. Backups are one JSON
+file of every saved list; restoring never overwrites a list edited on this device since.

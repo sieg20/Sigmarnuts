@@ -194,6 +194,19 @@ Cost types: `points` (pts), plus hidden `Destiny Points`, `Force Category - PTG`
   is offered as its single prayer ("The Chant of Iron", `5088-...`), while the extracted lore
   is "Prayer Lore: The Iron March" (`05ac-...`).
 
+## Other tools' list text
+
+- The official app's export (seen with App 1.19.0 / Data 342): title `Name 1950/2000 pts`, then
+  the faction, the battle formation, the battle pack (curly apostrophe: `General’s Handbook
+2025-26`), `Drops: n`, `Spell Lore - X`, `Manifestation Lore - X`, `Battle Tactic Cards: A,
+B`; sections `General’s Regiment` (first, unnumbered) then `Regiment 1`, `Regiment 2`; units
+  `• Name (points)` with points including reinforcement; under a unit, indented `• General`,
+  enhancement names (no "Artefact"/"Heroic Trait" label), `• Reinforced`; then
+  `Faction Terrain: X`; footer `Created with Warhammer Age of Sigmar: The App` and
+  `App: x | Data: y`. Copies found online sometimes lack the faction line. Auxiliary units,
+  Regiments of Renown, prayer lores and weapon options weren't in the sample: we write
+  `Auxiliary Units`, `Regiment of Renown: Name (points)` and `Prayer Lore - X` by analogy.
+
 ## Known quirks
 
 - `<repeat>` has a `repeats` attribute while `<modifier>` has a `<repeats>` container; parsers

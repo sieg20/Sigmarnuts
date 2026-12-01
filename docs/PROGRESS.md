@@ -2,13 +2,13 @@
 
 The live handoff document. **Update it at the end of every session.**
 
-## Current status (2026-12-01)
+## Current status (2026-12-02)
 
 **Phase 0 is complete. Phase 1 (rules browser) is usable (1 item left: offline download). Phase 2 (list
-builder) is usable: the legality engine (`packages/roster`), its browser data and the builder
-screens (`/lists`) work; import/export, drag-and-drop and folders/tags are next.** Phase 1 is
-committed (`481e486`), Phase 2 so far as `5dbf0d5`; the core abilities work is not committed
-yet.
+builder) is usable: the legality engine (`packages/roster`), its browser data, the builder
+screens (`/lists`) and import/export (app-format text both ways, share links, backups, print)
+work; drag-and-drop and folders/tags are left.** Everything up to the wizard/priest badges is
+committed and pushed (`2a3325a`); import/export is not committed yet.
 
 ### Try it
 
@@ -126,8 +126,17 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
   each manifestation's warscroll; the RoR picker has "Details" (that regiment alone).
 - `src/lib/builder/`: `catalog.ts` (fetch + hydrate + `Catalog`, cached per army),
   `store.ts` (IndexedDB `realmforge` / `lists`), `view.ts` (evaluation -> army options,
-  forces, rows, issues placed on rows, addable forces), `text.ts` (plain-text export),
+  forces, rows, issues placed on rows, addable forces), `text.ts` (text export in the official
+  app's layout), `import.ts` (`parseList` -> `resolveArmy` -> `buildRoster`: text back into a
+  roster through the engine, with unmatched lines and changed points reported), `share.ts`
+  (roster packed as entry ids + counts, deflate-raw, base64url, in `/lists/import#1.<code>`),
+  `backup.ts` (all lists as one JSON file; restore adds new lists and replaces older copies),
   `history.ts` (undo/redo), `saved.ts` (saved record + summary), `types.ts`.
+- Import/export screens: editor header "Copy as text" / "Share link" / "Print";
+  `/lists/import` (paste text: army and battle pack found from the text, overridable; or a
+  share link: preview + "Save to my lists"); `/lists/print?id=` (list, then the rules of every
+  formation, lore, tactic card and enhancement picked; light colours and no site chrome when
+  printed); My lists: "Import" and a Backups box (back up all / restore from a file).
 - `src/components/builder/`: `NewList`, `MyLists`, `ListEditor` (header with name, points
   bar, limit, legal/problems, undo/redo, copy as text; Army card; force cards; add Regiment /
   Auxiliary / Regiment of Renown; problems panel that jumps to the row), `Options` (choices per
@@ -143,9 +152,10 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
 
 ## Next steps
 
-1. **Import/export** (rest of Phase 2): official Warhammer app text format and New Recruit text
-   (both directions; match entries by name through `choices()`), JSON backup of all lists,
-   print/PDF view, server-free share links (compressed roster in the URL hash).
+1. Import/export follow-ups: check the text layout against a real export from the official app
+   (Auxiliary units, Regiments of Renown and weapon options weren't in the sample we had; the
+   importer is lenient, but our export of those sections is a guess); New Recruit's own text
+   formats aren't parsed specially (simple ones may work by name).
 2. Builder polish: drag-and-drop units between regiments (`moveSelection` exists), folders/tags
    on My lists, change the battle pack of an existing list. Option details could also cover
    Slaves to Darkness marks/wargear and weapon loadouts (today: the unit's warscroll preview).
@@ -266,6 +276,25 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
   and formations not swappable (the one-per-army limit is on an outer group); header overflow at
   375 px.
 - Tests: 65 (forceChoices, swapSelection/blockedBy, view model + text export on the bundles).
+
+### 2026-12-02: Session 2, continued (import/export)
+
+- Text format from a real official-app export found online (see DATA.md); "Copy as text" now
+  writes that layout, footer "Created with Realmforge" (never the official app's footer).
+- Importer: lines recognised by shape (lore / tactics / terrain lines, section headings, units
+  with "(points)", indented lines under a unit) and placed by name through `choices()`. Units the
+  builder adds by itself (AoR named characters, companions) and picks the data makes for you
+  are claimed instead of added twice; "Allow Legends" is ticked if a unit needs it; written
+  points are compared with today's.
+- Share links (`share.ts`), backups (`backup.ts`), print view, Import page, My lists buttons;
+  service worker precaches `/lists/import` and `/lists/print` (cache v4).
+- Tests: 82. Text and share-link round trips in all 101 armies (longest link < 1,000 chars), an
+  app-style Gloomspite list (no faction line, curly quotes) imports with nothing unmatched and a
+  points change reported, unknown names are reported, backups.
+- Checked in the app (dev server): pasted a Gloomspite list -> army/pack detected -> imported
+  with the points-changed report -> legal 830 pts list; Share link -> opened -> Save; Copy as
+  text output; print view; editor header at 375 px. Not clicked: Back up / Restore (file
+  download and file picker), the browser's print dialog.
 
 ### 2026-12-02: Session 2, continued ((i) shows one option)
 

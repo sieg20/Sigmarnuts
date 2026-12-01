@@ -20,6 +20,7 @@ import { loadDetailIndex, loadUnitIndex, type DetailIndex } from '@/lib/builder/
 import { useHistory } from '@/lib/builder/history';
 import { armyOf, battlePackOf, toSaved } from '@/lib/builder/saved';
 import { getList, putList } from '@/lib/builder/store';
+import { shareLink } from '@/lib/builder/share';
 import { listToText } from '@/lib/builder/text';
 import { POINTS, type BuilderContext, type SavedList, type UnitIndex } from '@/lib/builder/types';
 import {
@@ -249,7 +250,7 @@ function Header({
 }) {
   const { edit } = useEditor();
   const [name, setName] = useState(roster.name);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<'text' | 'link' | null>(null);
   useEffect(() => setName(roster.name), [roster.name]);
 
   const commitName = () => {
@@ -262,14 +263,15 @@ function Header({
   const over = limit > 0 && view.points > limit;
   const pct = limit > 0 ? Math.min(100, (view.points / limit) * 100) : 0;
 
-  const copy = async () => {
-    const text = listToText(view, { name: roster.name, armyName, battlePack: packName });
+  /** Copy text, flagging which button did it; falls back to a prompt to copy by hand. */
+  const copy = async (what: 'text' | 'link', make: () => string | Promise<string>) => {
+    const text = await make();
     try {
       await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
+      setCopied(what);
+      setTimeout(() => setCopied(null), 1500);
     } catch {
-      window.prompt('Copy your list:', text);
+      window.prompt(what === 'link' ? 'Copy the link:' : 'Copy your list:', text);
     }
   };
 
@@ -326,9 +328,29 @@ function Header({
           >
             Redo
           </button>
-          <button type="button" className={btn} onClick={copy}>
-            {copied ? 'Copied' : 'Copy as text'}
+          <button
+            type="button"
+            className={btn}
+            title="In the official app's layout, for chats, forums and tournaments"
+            onClick={() =>
+              copy('text', () =>
+                listToText(view, { name: roster.name, armyName, battlePack: packName }),
+              )
+            }
+          >
+            {copied === 'text' ? 'Copied' : 'Copy as text'}
           </button>
+          <button
+            type="button"
+            className={btn}
+            title="A link that opens this list in Realmforge"
+            onClick={() => copy('link', () => shareLink(roster))}
+          >
+            {copied === 'link' ? 'Link copied' : 'Share link'}
+          </button>
+          <Link href={`/lists/print?id=${roster.id}`} className={btn}>
+            Print
+          </Link>
         </div>
       </div>
 

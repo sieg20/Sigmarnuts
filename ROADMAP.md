@@ -50,8 +50,9 @@ Everything works on the device without an account until Phase 4.
 - [ ] Drag-and-drop units between regiments
 - [x] Lists saved on the device (IndexedDB), duplicate/delete
 - [ ] Folders and tags for lists
-- [ ] Import/export: official Warhammer app text format, New Recruit text, PDF/print,
-      server-free share links
+- [x] Import/export: official Warhammer app text format (both ways), PDF/print, server-free
+      share links, backups of all lists
+- [ ] New Recruit text formats (beyond what name matching already reads)
 - **Done when:** a legal 2000-pt list can be built for any faction and the official app's text
   format round-trips
 

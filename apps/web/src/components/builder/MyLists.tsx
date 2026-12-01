@@ -3,6 +3,7 @@
 import { newId } from '@aos/roster';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { backupFileName, planRestore, readBackup, toBackup } from '@/lib/builder/backup';
 import { deleteList, listAll, putList } from '@/lib/builder/store';
 import type { SavedList } from '@/lib/builder/types';
 
@@ -55,17 +56,113 @@ export function MyLists() {
   if (!lists) return <p className="text-muted">Loading…</p>;
   if (!lists.length)
     return (
-      <div className="rounded-xl border border-dashed border-border p-10 text-center">
-        <p className="text-muted">No lists yet.</p>
-        <Link
-          href="/lists/new"
-          className="mt-4 inline-block rounded-md bg-accent px-4 py-2 font-semibold text-accent-contrast"
-        >
-          Build your first list
-        </Link>
+      <div className="space-y-6">
+        <div className="rounded-xl border border-dashed border-border p-10 text-center">
+          <p className="text-muted">No lists yet.</p>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            <Link
+              href="/lists/new"
+              className="inline-block rounded-md bg-accent px-4 py-2 font-semibold text-accent-contrast"
+            >
+              Build your first list
+            </Link>
+            <Link
+              href="/lists/import"
+              className="inline-block rounded-md border border-border px-4 py-2 font-semibold hover:bg-surface-2"
+            >
+              Import a list
+            </Link>
+          </div>
+        </div>
+        <Backups lists={lists} onRestored={refresh} />
       </div>
     );
 
+  return (
+    <div className="space-y-6">
+      <ListGrid lists={lists} duplicate={duplicate} remove={remove} />
+      <Backups lists={lists} onRestored={refresh} />
+    </div>
+  );
+}
+
+/** Back up every list to a file, or restore from one (moving lists between devices). */
+function Backups({ lists, onRestored }: { lists: SavedList[]; onRestored: () => void }) {
+  const [message, setMessage] = useState<{ text: string; bad?: boolean } | null>(null);
+
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([toBackup(lists)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = backupFileName();
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setMessage({ text: `Saved ${lists.length} list${lists.length === 1 ? '' : 's'} to a file.` });
+  };
+
+  const restore = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const plan = planRestore(readBackup(await file.text()), await listAll());
+      for (const l of plan.write) await putList(l);
+      onRestored();
+      const parts = [
+        plan.added && `${plan.added} added`,
+        plan.updated && `${plan.updated} updated`,
+        plan.skipped && `${plan.skipped} already up to date`,
+      ].filter(Boolean);
+      setMessage({ text: `Restored: ${parts.join(', ') || 'nothing in the file'}.` });
+    } catch (e) {
+      setMessage({ text: e instanceof Error ? e.message : String(e), bad: true });
+    }
+  };
+
+  const btn = 'rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2';
+  return (
+    <section className="rounded-xl border border-border bg-surface p-4">
+      <h2 className="font-semibold">Backups</h2>
+      <p className="mb-3 text-sm text-muted">
+        Lists are saved in this browser only. Back them up to a file to keep a copy or move them to
+        another device.
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={btn} disabled={!lists.length} onClick={download}>
+          Back up all lists
+        </button>
+        <label className={`${btn} cursor-pointer`}>
+          Restore from a backup…
+          <input
+            type="file"
+            accept="application/json,.json"
+            className="sr-only"
+            onChange={(e) => {
+              void restore(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+        </label>
+      </div>
+      {message && (
+        <p
+          role="status"
+          className={`mt-2 text-sm ${message.bad ? 'text-[var(--tone-red)]' : 'text-muted'}`}
+        >
+          {message.text}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function ListGrid({
+  lists,
+  duplicate,
+  remove,
+}: {
+  lists: SavedList[];
+  duplicate: (l: SavedList) => void;
+  remove: (l: SavedList) => void;
+}) {
   return (
     <ul className="grid gap-3 md:grid-cols-2">
       {lists.map((l) => {
