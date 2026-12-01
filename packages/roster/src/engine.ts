@@ -348,15 +348,29 @@ export class Evaluator {
 
   /** Recompute a selection's state from its definition plus modifiers reaching it. */
   computeSel(n: SelNode): NodeState {
-    n.state = baseSelState(n.def);
     // Modifiers from other selections first (e.g. a leader adding "Regimental Option"), so this
-    // entry's own conditions ("hidden unless Regimental Option") see them.
-    for (const ext of this.external) {
-      if (ext.only ? ext.only !== n : !isAncestorOrSelf(ext.base, n)) continue;
-      if (ext.match && !this.isInstance(n, ext.match)) continue;
-      this.applyMod(ext.mod, n.state, ext.times);
+    // entry's own conditions ("hidden unless Regimental Option") see them. Some chain the other
+    // way: Master Moulder's own modifier adds a category that Lord Skreech's modifier matches
+    // on, and that one adds the category Master Moulder's "hidden unless" checks. So when the
+    // entry's own modifiers add a category an outside modifier was waiting for, start again
+    // with it.
+    let gained = new Set<string>();
+    for (let round = 0; round < 4; round++) {
+      n.state = baseSelState(n.def);
+      const waiting = new Set<string>();
+      for (const ext of this.external) {
+        if (ext.only ? ext.only !== n : !isAncestorOrSelf(ext.base, n)) continue;
+        if (ext.match && !gained.has(ext.match) && !this.isInstance(n, ext.match)) {
+          waiting.add(ext.match);
+          continue;
+        }
+        this.applyMod(ext.mod, n.state, ext.times);
+      }
+      this.applyAll(n.def.entry.modifiers, n.def.entry.modifierGroups, n, n.state, 1);
+      const now = [...waiting].filter((c) => n.state.categories.has(c));
+      if (!now.length) break;
+      gained = new Set([...gained, ...now]);
     }
-    this.applyAll(n.def.entry.modifiers, n.def.entry.modifierGroups, n, n.state, 1);
     // A group's conditions are evaluated from the selection (or force) that owns the group,
     // e.g. "parent instanceOf <battle pack>" on a group under a root selection.
     n.groupHidden = n.def.groups.some((g) => this.groupState(g, n.parent).hidden);

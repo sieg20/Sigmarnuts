@@ -28,32 +28,67 @@ describe.skipIf(!hasData)('list builder view (generated bundles)', () => {
   let cat: Catalog;
   let armyId: string;
 
-  beforeAll(() => {
-    index = read('index');
+  const load = (army: string) => {
     const manifest = JSON.parse(readFileSync(join(dir, '../manifest.json'), 'utf8'));
-    armyId = manifest.armies.find((a: { name: string }) => a.name === 'Stormcast Eternals').id;
-    cat = new Catalog(
+    const id: string = manifest.armies.find((a: { name: string }) => a.name === army).id;
+    const c = new Catalog(
       new Dataset(hydrateFile<GameSystem>(read('gamesystem')), [
-        hydrateFile<Catalogue>(read(armyId)),
+        hydrateFile<Catalogue>(read(id)),
         hydrateFile<Catalogue>(read(index.regimentsOfRenownId!)),
       ]),
     );
+    return { id, cat: c };
+  };
+
+  beforeAll(() => {
+    index = read('index');
+    ({ id: armyId, cat } = load('Stormcast Eternals'));
   });
 
-  const pick = (r: Roster, parent: string, name: string) => {
-    const c = choices(evaluate(cat, r).ev, parent).find((x) => x.name === name);
-    if (!c) throw new Error(`no choice ${name}`);
-    return addSelection(cat, r, parent, c.entryId);
+  const pickIn = (c: Catalog, r: Roster, parent: string, name: string) => {
+    const x = choices(evaluate(c, r).ev, parent).find((y) => y.name === name);
+    if (!x) throw new Error(`no choice ${name}`);
+    return addSelection(c, r, parent, x.entryId);
   };
+  const pick = (r: Roster, parent: string, name: string) => pickIn(cat, r, parent, name);
+  const newList = (c: Catalog, catalogueId: string) =>
+    createRoster(c, {
+      name: 'Test list',
+      catalogueId,
+      forceEntryId: index.battlePacks.at(-1)!.id,
+      costLimits: { points: 2000 },
+    });
+
+  it('auto-adds the fixed weapons of every manifestation in a lore (Primal Energy)', () => {
+    let r = newList(cat, armyId);
+    const top = buildView(evaluate(cat, r), index).topId;
+    const lore = pick(r, top, 'Manifestation Lore');
+    r = pickIn(cat, lore.roster, lore.id, 'Primal Energy').roster;
+    // The Burning Head's Flaming Maw repeats its "exactly 1" constraint in the data; that used
+    // to make the auto-add flip between 2 and 0 and leave both weapons missing.
+    const issues = buildView(evaluate(cat, r), index).issues.map((i) => i.text);
+    expect(issues.filter((t) => /Burning Head|Lifeswarm|Gnashing/.test(t))).toEqual([]);
+  });
+
+  it('lets Lord Skreech Verminking take a Master Moulder into his regiment', () => {
+    const skaven = load('Skaven');
+    let r = newList(skaven.cat, skaven.id);
+    const view = buildView(evaluate(skaven.cat, r), index);
+    const reg = view.addable.find((f) => f.kind === 'regiment')!;
+    const regOf = (leader: string) => {
+      const f = addForce(skaven.cat, r, view.topId, reg.entryId, reg.catalogueId);
+      r = pickIn(skaven.cat, f.roster, f.id, leader).roster;
+      return choices(evaluate(skaven.cat, r).ev, f.id).map((c) => c.name);
+    };
+    // Skreech lets any Skaven hero join (his data adds the permission to heroes that mark
+    // themselves as non-leaders, a two-step chain); a Clawlord doesn't.
+    expect(regOf('Lord Skreech Verminking')).toContain('Master Moulder');
+    expect(regOf('Clawlord')).not.toContain('Master Moulder');
+  });
 
   it('describes a list: forces, units, picks, issues and a text export', () => {
     const pack = index.battlePacks.at(-1)!;
-    let r = createRoster(cat, {
-      name: 'Test list',
-      catalogueId: armyId,
-      forceEntryId: pack.id,
-      costLimits: { points: 2000 },
-    });
+    let r = newList(cat, armyId);
 
     let view = buildView(evaluate(cat, r), index);
     // The battle pack's hint for another app's UI is dropped; the engine's own rule stays.

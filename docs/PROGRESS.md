@@ -55,7 +55,7 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
 - **List builder engine** (`packages/roster`): builds and checks rosters from the
   BattleScribe data generically (see "Phase 2 engine" below).
 - **List builder screens** (see "Phase 2 builder UI" below): My lists, New list, list editor.
-- 68 tests pass, typecheck is clean (packages + web), Prettier is clean, production build passes
+- 70 tests pass, typecheck is clean (packages + web), Prettier is clean, production build passes
   (3,410 pages, including the `/data/*` JSON files).
 - Checked in the browser pane: home, Stormcast faction page, Gardus and Vanguard-Raptors
   warscrolls, tooltips (hover + tap), search, light theme at phone width, rules, RoR, manifestation.
@@ -69,12 +69,11 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
 - Offline mode wasn't tested by actually going offline (service worker registers and activates).
 - Builder: "Copy as text" wasn't clicked in the pane (clipboard); its output is covered by a test.
   Only Stormcast was built by hand in the UI; other armies are covered by the engine tests.
-- CI (`ci.yml`) and the Pages deploy (`pages.yml`) haven't run on GitHub yet (first push of
-  this work pending). The export was built and clicked through locally under `/Sigmarnuts/`
-  with a server that behaves like GitHub Pages (folders redirect to a trailing slash).
-- The service worker on the Pages site isn't verified: the browser pane refused to register any
-  service worker during that test (even on the normal server where it had worked minutes
-  before), so check offline mode on the live site in a real browser.
+- GitHub Pages: CI and the deploy passed on `54606c5`. On the live site the service worker
+  activates and precaches the main pages, and the data files, search index and prefetch files
+  load (no failed requests). The builder was clicked through on a local copy of the export, not
+  on the live site. (Locally, the browser pane sometimes refuses to register service workers on
+  localhost; that's the pane, not the app.)
 
 ### Phase 2 engine (`packages/roster`)
 
@@ -251,6 +250,18 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
   and formations not swappable (the one-per-army limit is on an outer group); header overflow at
   375 px.
 - Tests: 65 (forceChoices, swapSelection/blockedBy, view model + text export on the bundles).
+
+### 2026-12-01: Session 2, continued (two builder bugs from the user)
+
+- Primal Energy lore showed "The Burning Head: choose 1 Burning Breath / Flaming Maw": Flaming
+  Maw repeats its min/max pair, and `normalize` (`fillSelection`) used a stale count between
+  them (added 2, trimmed to 0, never settled). Fixed: the count is kept current.
+- Lord Skreech Verminking couldn't take a Master Moulder: the permission comes through a
+  two-step category chain (see DATA.md) and `computeSel` applied outside modifiers before the
+  unit's own. Fixed: it re-applies them when the unit's own modifiers add a category one was
+  waiting for. A Clawlord still can't take other heroes.
+- Tests: 70 (both bugs, on the real bundles; both fail on the old code). Checked in the app:
+  Skreech + Master Moulder regiment (430 pts) and Primal Energy with no errors.
 
 ### 2026-12-01: Session 2, continued (start script, GitHub, GitHub Pages)
 

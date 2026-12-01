@@ -173,6 +173,15 @@ Cost types: `points` (pts), plus hidden `Destiny Points`, `Force Category - PTG`
 - Limits on pick-one choices often sit on an **outer** group: heroic traits are groups per
   source ("Aspects of Azyr") inside a group limited to 1 per army; battle formations are
   limited to 1 per army, not per selection.
+- Leaders that may take other heroes use a **two-step chain** (Skaven, Lord Skreech
+  Verminking): a non-leader hero's own modifier adds a marker category (`649-9363-...`) in a
+  Regiment with a leader; the leader's `affects=self.entries.recursive.<marker>` modifier adds
+  the permission category (`8f4b-1fa6-...`); the hero is hidden unless it has the permission.
+  So an outside modifier can depend on a category the target gives itself; the engine re-applies
+  outside modifiers when that happens (`computeSel`).
+- Some entries repeat the same constraint: The Burning Head's Flaming Maw (Primal Energy lore)
+  has two identical "min 1 / max 1 per parent" pairs. Anything applying constraints one by one
+  must keep its count current between them.
 
 ## Known quirks
 

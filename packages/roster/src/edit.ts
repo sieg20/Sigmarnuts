@@ -234,13 +234,16 @@ function fillSelection(ev: Evaluator, n: SelNode): boolean {
         if (cand.state.hidden || cand.groupHidden) continue;
         state = cand.state;
       }
-      const have = sumNumbers(existing);
+      // Kept current while applying the constraints: some entries repeat the same min/max
+      // (The Burning Head's Flaming Maw), and acting on a stale count added 2, then trimmed to 0.
+      let have = sumNumbers(existing);
       for (const k of parentScoped) {
         const value = (state.limits.get(k.id) ?? k.value) * n.data.number;
         if (k.type === 'min' && have < value) {
           const own = existing.find((s) => s.def === d);
           if (own) own.data.number += value - have;
           else n.data.selections.push(newSelection(d.id, value - have));
+          have = value;
           changed = true;
         } else if (k.type === 'max' && value >= 0 && have > value && existing.length) {
           let extra = have - value;
@@ -251,6 +254,7 @@ function fillSelection(ev: Evaluator, n: SelNode): boolean {
             extra -= take;
             if (s.data.number === 0) n.data.selections.splice(n.data.selections.indexOf(s.data), 1);
           }
+          have = value;
           changed = true;
         }
       }
