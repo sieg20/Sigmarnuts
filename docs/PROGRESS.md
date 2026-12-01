@@ -12,6 +12,14 @@ yet.
 
 ### Try it
 
+**Online:** GitHub Pages, https://sieg20.github.io/Sigmarnuts/ (repo `sieg20/Sigmarnuts`),
+rebuilt and deployed by `.github/workflows/pages.yml` on every push to `main`.
+
+On Windows, double-click **`Start Realmforge.bat`** in the repo root: it installs, fetches the data
+and rebuilds only when needed (`scripts/needs-build.mjs` compares file times with the last
+build), starts the server and opens the browser; if it is already running it just opens it.
+By hand:
+
 ```bash
 npm install
 npm run data      # fetch + build the game data (first time / after a data bump)
@@ -61,7 +69,12 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
 - Offline mode wasn't tested by actually going offline (service worker registers and activates).
 - Builder: "Copy as text" wasn't clicked in the pane (clipboard); its output is covered by a test.
   Only Stormcast was built by hand in the UI; other armies are covered by the engine tests.
-- No GitHub remote, so CI (`.github/workflows/ci.yml`) has never run.
+- CI (`ci.yml`) and the Pages deploy (`pages.yml`) haven't run on GitHub yet (first push of
+  this work pending). The export was built and clicked through locally under `/Sigmarnuts/`
+  with a server that behaves like GitHub Pages (folders redirect to a trailing slash).
+- The service worker on the Pages site isn't verified: the browser pane refused to register any
+  service worker during that test (even on the normal server where it had worked minutes
+  before), so check offline mode on the live site in a real browser.
 
 ### Phase 2 engine (`packages/roster`)
 
@@ -238,6 +251,18 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
   and formations not swappable (the one-per-army limit is on an outer group); header overflow at
   375 px.
 - Tests: 65 (forceChoices, swapSelection/blockedBy, view model + text export on the bundles).
+
+### 2026-12-01: Session 2, continued (start script, GitHub, GitHub Pages)
+
+- `Start Realmforge.bat` + `scripts/needs-build.mjs`: double-click to install, fetch data,
+  rebuild when stale and start on :3000.
+- The repo is on GitHub (`sieg20/Sigmarnuts`, published by the user from GitHub Desktop).
+- GitHub Pages: `PAGES_BASE_PATH` switches `next.config.ts` to a static export (`output:
+'export'`, `basePath`, `trailingSlash`) in `apps/web/out`; `.github/workflows/pages.yml` takes
+  the base path from `actions/configure-pages`. Plain fetches/URLs go through
+  `src/lib/base-path.ts` (`withBase`); the service worker works out its base from its own URL.
+  `scripts/flatten-export-segments.mjs` fixes 3,200 prefetch files Next 16 writes nested but
+  requests dotted. Locally: list builder, warscroll preview, search and navigation all 200s.
 
 ### 2026-12-01: Session 2 (Phase 1: core abilities)
 

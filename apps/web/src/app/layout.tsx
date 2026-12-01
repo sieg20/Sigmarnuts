@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Providers } from '@/components/Providers';
+import { withBase } from '@/lib/base-path';
 import { SearchDialog } from '@/components/SearchDialog';
 import { ServiceWorker } from '@/components/ServiceWorker';
 import { ThemeToggle, themeInitScript } from '@/components/ThemeToggle';
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
   title: { default: 'Realmforge', template: '%s · Realmforge' },
   description: 'Age of Sigmar rules browser, list builder and battle companion.',
   applicationName: 'Realmforge',
-  icons: { icon: '/icon.svg' },
+  icons: { icon: withBase('/icon.svg') },
 };
 
 export const viewport: Viewport = {

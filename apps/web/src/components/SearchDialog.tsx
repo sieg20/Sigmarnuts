@@ -4,13 +4,14 @@ import * as Dialog from '@radix-ui/react-dialog';
 import MiniSearch from 'minisearch';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { withBase } from '@/lib/base-path';
 import type { SearchDoc } from '@/lib/search';
 
 let indexPromise: Promise<MiniSearch<SearchDoc>> | null = null;
 
 /** Load and index the static search data once per page load. */
 function loadIndex(): Promise<MiniSearch<SearchDoc>> {
-  indexPromise ??= fetch('/search-index.json')
+  indexPromise ??= fetch(withBase('/search-index.json'))
     .then((r) => r.json() as Promise<SearchDoc[]>)
     .then((docs) => {
       const ms = new MiniSearch<SearchDoc>({

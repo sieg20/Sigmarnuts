@@ -1,6 +1,8 @@
 node_modules/
 dist/
 .next/
+# GitHub Pages static export (PAGES_BASE_PATH, see apps/web/next.config.ts)
+out/
 next-env.d.ts
 *.tsbuildinfo
 coverage/

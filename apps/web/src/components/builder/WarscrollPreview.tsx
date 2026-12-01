@@ -8,6 +8,7 @@ import { AbilityGrid } from '@/components/AbilityCard';
 import { Badge } from '@/components/Badge';
 import { Term } from '@/components/Term';
 import { WeaponTable } from '@/components/WeaponTable';
+import { withBase } from '@/lib/base-path';
 import { titleCase } from '@/lib/format';
 
 let unitIndex: Promise<Record<string, string>> | null = null;
@@ -15,7 +16,7 @@ const armies = new Map<string, Promise<Army>>();
 
 /** Warscroll entry id -> army slug (fetched once). */
 export function loadUnitIndex(): Promise<Record<string, string>> {
-  unitIndex ??= fetch('/data/unit-index.json').then((r) => r.json());
+  unitIndex ??= fetch(withBase('/data/unit-index.json')).then((r) => r.json());
   unitIndex.catch(() => (unitIndex = null));
   return unitIndex;
 }
@@ -23,7 +24,7 @@ export function loadUnitIndex(): Promise<Record<string, string>> {
 function loadArmy(slug: string): Promise<Army> {
   let p = armies.get(slug);
   if (!p) {
-    p = fetch(`/data/army/${slug}.json`).then((r) => r.json());
+    p = fetch(withBase(`/data/army/${slug}.json`)).then((r) => r.json());
     p.catch(() => armies.delete(slug));
     armies.set(slug, p);
   }

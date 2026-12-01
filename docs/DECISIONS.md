@@ -165,3 +165,14 @@ worker serves them stale-while-revalidate, which after a data update could mix a
 with a new game system for one load. Engine URLs therefore end in `?v=<generatedAt>`, so a
 rebuild means new cache keys. (The warscroll preview's display data isn't versioned; a stale
 preview is harmless.)
+
+## 2026-12-01: Hosting on GitHub Pages as a static export
+
+Everything is already pre-rendered at build time and the builder runs in the browser, so the
+whole app works as static files; GitHub Pages is free and the user had it set up. The same code
+builds both ways: with `PAGES_BASE_PATH` set (only in `pages.yml`) it's a static export under
+`/<repo>/` with trailing slashes (a static host can't tell `rules.html` from a `rules/` folder);
+without it, the normal server build for `npm start` and the start script, unchanged. Next 16
+still writes its working files to `.next` during an export, so `needs-build.mjs` treats an
+export build (`.next/export-detail.json`) as stale rather than giving exports their own folder.
+Any URL not made by `next/link` or the router must use `withBase` (`src/lib/base-path.ts`).

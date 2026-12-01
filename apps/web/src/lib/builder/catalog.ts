@@ -5,6 +5,7 @@
  */
 import { Dataset, hydrateFile, type Catalogue, type GameSystem } from '@aos/bsdata';
 import { Catalog } from '@aos/roster';
+import { withBase } from '../base-path';
 import type { BuilderContext } from './types';
 
 const files = new Map<string, Promise<unknown>>();
@@ -12,7 +13,7 @@ const files = new Map<string, Promise<unknown>>();
 function fetchFile(name: string, version: string): Promise<unknown> {
   let p = files.get(name);
   if (!p) {
-    p = fetch(`/data/roster/${name}.json?v=${encodeURIComponent(version)}`).then((r) => {
+    p = fetch(withBase(`/data/roster/${name}.json?v=${encodeURIComponent(version)}`)).then((r) => {
       if (!r.ok) throw new Error(`Couldn't load army data (${r.status})`);
       return r.json();
     });

@@ -27,9 +27,13 @@ npm install            # once
 npm run dev            # web app dev server on http://localhost:3000 (needs generated data)
 npm run build          # data:build + production build of the web app (~3,200 static pages)
 npm start              # serve the production build on http://localhost:3000
+"Start Realmforge.bat"  # Windows double-click: install/data/build if needed, start, open browser
 npm run data:fetch     # clone/update upstream data at the pinned commit (data-source.json)
 npm run data:build     # parse it -> packages/aos-data/generated/ (gitignored)
 npm run data:diff -- <oldRef> [newRef]   # what changed between two upstream commits
+# GitHub Pages (https://sieg20.github.io/Sigmarnuts/): .github/workflows/pages.yml deploys on
+# push to main. PAGES_BASE_PATH=/Sigmarnuts switches the web build to a static export in
+# apps/web/out; fetch()/plain URLs must use withBase() from apps/web/src/lib/base-path.ts.
 npm test               # vitest (integration tests need the fetched data)
 npm run typecheck      # tsc -b + web app (next typegen && tsc)
 npm run format         # prettier

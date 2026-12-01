@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { withBase } from '@/lib/base-path';
 
 /** Registers the offline service worker in production builds only (it would cache dev assets). */
 export function ServiceWorker() {
@@ -13,7 +14,7 @@ export function ServiceWorker() {
         .then((rs) => rs.forEach((r) => void r.unregister()));
       return;
     }
-    navigator.serviceWorker.register('/sw.js').catch(() => {
+    navigator.serviceWorker.register(withBase('/sw.js'), { scope: withBase('/') }).catch(() => {
       // Offline support is optional; the app works without it.
     });
   }, []);

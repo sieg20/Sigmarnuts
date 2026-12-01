@@ -21,6 +21,7 @@ Everything works on the device without an account until Phase 4.
 - [x] Regiments of Renown extraction
 - [x] Regiment options per hero (for display; full legality is Phase 2)
 - [x] Data-update diff script (what changed between two pinned commits)
+- [x] Static site on GitHub Pages, deployed on every push to main (`.github/workflows/pages.yml`)
 
 ## Phase 1: Rules browser
 
