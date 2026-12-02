@@ -2,13 +2,14 @@
 
 The live handoff document. **Update it at the end of every session.**
 
-## Current status (2026-12-02)
+## Current status (2026-12-03)
 
 **Phase 0 is complete. Phase 1 (rules browser) is usable (1 item left: offline download). Phase 2 (list
 builder) is usable: the legality engine (`packages/roster`), its browser data, the builder
 screens (`/lists`) and import/export (app-format text both ways, share links, backups, print)
-work; drag-and-drop and folders/tags are left.** Everything up to the wizard/priest badges is
-committed and pushed (`2a3325a`); import/export is not committed yet.
+work; drag-and-drop and folders/tags are left.** Everything is committed and pushed; the last
+commit is `3a02cf9` (import/export), and its CI and GitHub Pages deploy passed. Nothing is
+half-finished.
 
 ### Try it
 
@@ -55,7 +56,7 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
 - **List builder engine** (`packages/roster`): builds and checks rosters from the
   BattleScribe data generically (see "Phase 2 engine" below).
 - **List builder screens** (see "Phase 2 builder UI" below): My lists, New list, list editor.
-- 72 tests pass, typecheck is clean (packages + web), Prettier is clean, production build passes
+- 82 tests pass, typecheck is clean (packages + web), Prettier is clean, production build passes
   (3,410 pages, including the `/data/*` JSON files).
 - Checked in the browser pane: home, Stormcast faction page, Gardus and Vanguard-Raptors
   warscrolls, tooltips (hover + tap), search, light theme at phone width, rules, RoR, manifestation.
@@ -67,9 +68,12 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
 ### Not done / not verified
 
 - Offline mode wasn't tested by actually going offline (service worker registers and activates).
-- Builder: "Copy as text" wasn't clicked in the pane (clipboard); its output is covered by a test.
-  Only Stormcast was built by hand in the UI; other armies are covered by the engine tests.
-- GitHub Pages: CI and the deploy passed on `54606c5`. On the live site the service worker
+- Builder: "Copy as text" and "Share link" were checked by stubbing the clipboard in the pane.
+  Back up / Restore (file download, file picker) and the browser's print dialog weren't clicked;
+  the backup logic has tests. Import was only checked against a list _written_ in the official
+  app's layout, not one exported from the app (see Next steps 1).
+- Builder: only Stormcast was built by hand in the UI; other armies are covered by the engine tests.
+- GitHub Pages: CI and the deploy pass (last on `3a02cf9`). On the live site the service worker
   activates and precaches the main pages, and the data files, search index and prefetch files
   load (no failed requests). The builder was clicked through on a local copy of the export, not
   on the live site. (Locally, the browser pane sometimes refuses to register service workers on
@@ -169,8 +173,10 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
 - `npm run dev` only: opening a list right after the dev server starts can fail with
   "Couldn't load army data (500)" while `/data/roster/[file]` compiles; reload. Static builds
   are unaffected.
-- Points are the **base** points from the faction's entry link. Battle-pack-specific points
-  modifiers aren't applied (seasonal variants are separate units flagged `conditional`).
+- Warscroll pages show the **base** points from the faction's entry link; battle-pack points
+  modifiers aren't applied there. The builder's engine does apply them (e.g. a Gloomspite shaman
+  is 230 on the warscroll, 250 in a 2026-27 list), so the two can differ. Seasonal variants are separate units flagged
+  `conditional`.
 - `conditional: true` means "hidden by default upstream"; it doesn't say _when_ it's shown.
   The roster engine evaluates it (e.g. Relics of Sigmaron are visible in GHB 2025-26).
 - Which factions may take each Regiment of Renown: the engine knows (a candidate force with the
@@ -201,6 +207,8 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
   2025-26) may have had different command wording (e.g. All-out Attack's save penalty); not
   tracked. When a new handbook or rules update lands, re-check `src/core-abilities.ts`.
 - The upstream repo has no licence file. Ask the maintainers before any commercial use.
+- Test lists "Spider Test" (import checks) are saved in the browser pane's IndexedDB for
+  localhost:3000. Harmless; delete them if you like.
 - The test list "Decisive Lord-Veritant" was created on sigdex.io in the in-app browser
   during research (stored only in that browser's local storage). Harmless; delete it if you like.
 
@@ -295,6 +303,7 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
   with the points-changed report -> legal 830 pts list; Share link -> opened -> Save; Copy as
   text output; print view; editor header at 375 px. Not clicked: Back up / Restore (file
   download and file picker), the browser's print dialog.
+- Committed as `3a02cf9` (2026-12-03); CI and the Pages deploy passed.
 
 ### 2026-12-02: Session 2, continued ((i) shows one option)
 
