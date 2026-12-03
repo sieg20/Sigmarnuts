@@ -17,6 +17,12 @@ interface Section {
   node: SelNode;
   title?: string;
   choices: Choice[];
+  /**
+   * Picks the list has that the data no longer allows here (a General once a WARMASTER joins
+   * the army). They aren't choices any more, so without these their button would vanish and
+   * the error couldn't be fixed short of deleting the unit.
+   */
+  stale: SelNode[];
 }
 
 /** Choices for a selection and everything under it (a unit, then its models' weapons). */
@@ -24,7 +30,11 @@ function sectionsFor(ev: ReturnType<typeof useEditor>['ev'], root: SelNode): Sec
   const out: Section[] = [];
   const visit = (n: SelNode, title?: string) => {
     const ch = choices(ev, n.id);
-    if (ch.length) out.push({ node: n, title, choices: ch });
+    const offered = new Set(ch.map((c) => c.entryId));
+    const stale = n.selections.filter(
+      (c) => (c.state.hidden || c.groupHidden) && !offered.has(c.data.entryId),
+    );
+    if (ch.length || stale.length) out.push({ node: n, title, choices: ch, stale });
     for (const c of n.selections) {
       if (c.state.hidden) continue;
       visit(c, c.data.number > 1 ? `${c.state.name} ×${c.data.number}` : c.state.name);
@@ -211,6 +221,32 @@ function ChoiceButton({
   );
 }
 
+/** A pick that's no longer allowed: shown ticked, in red; clicking removes it. */
+function StaleButton({ sel }: { sel: SelNode }) {
+  const { cat, edit } = useEditor();
+  return (
+    <button
+      type="button"
+      onClick={() => edit((r) => remove(cat, r, sel.id))}
+      title="Remove it"
+      className="flex min-h-9 items-center gap-2 rounded-md border border-[var(--tone-red)] px-2.5 py-1.5 text-left text-sm"
+    >
+      <span
+        aria-hidden
+        className="flex h-4 w-4 shrink-0 items-center justify-center rounded border border-[var(--tone-red)] text-[var(--tone-red)]"
+      >
+        ✕
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block leading-tight">{sel.state.name}</span>
+        <span className="block text-xs text-[var(--tone-red)]">
+          Can&apos;t be taken here · click to remove
+        </span>
+      </span>
+    </button>
+  );
+}
+
 /** Every option for a selection, grouped the way the data groups them. */
 export function Options({ nodeId }: { nodeId: string }) {
   const { ev, details, showDetails } = useEditor();
@@ -236,6 +272,13 @@ export function Options({ nodeId }: { nodeId: string }) {
               </div>
             )}
             <div className="space-y-3">
+              {s.stale.length > 0 && (
+                <div className="grid gap-1.5 sm:grid-cols-2">
+                  {s.stale.map((x) => (
+                    <StaleButton key={x.id} sel={x} />
+                  ))}
+                </div>
+              )}
               {[...groups].map(([name, list]) => {
                 const described = list.filter((c) => details(c.entryId)).map((c) => c.entryId);
                 // "Compare all" shows the whole group; an option's (i) shows just that option.

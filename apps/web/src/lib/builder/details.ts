@@ -13,6 +13,7 @@ import type {
   Unit,
 } from '@aos/aos-data/schema';
 import { withBase } from '../base-path';
+import { fetchJson } from './fetch-json';
 import type { UnitIndex } from './types';
 
 /** A manifestation a lore summons, with where its full warscroll page is. */
@@ -71,10 +72,7 @@ function load<T>(path: string, version: string): Promise<T> {
   const url = withBase(`${path}?v=${encodeURIComponent(version)}`);
   let p = cache.get(url);
   if (!p) {
-    p = fetch(url).then((r) => {
-      if (!r.ok) throw new Error(`Couldn't load ${path} (${r.status})`);
-      return r.json();
-    });
+    p = fetchJson(url, path);
     p.catch(() => cache.delete(url));
     cache.set(url, p);
   }

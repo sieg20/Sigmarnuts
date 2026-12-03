@@ -2,14 +2,14 @@
 
 The live handoff document. **Update it at the end of every session.**
 
-## Current status (2026-12-03)
+## Current status (2026-12-04)
 
 **Phase 0 is complete. Phase 1 (rules browser) is usable (1 item left: offline download). Phase 2 (list
 builder) is usable: the legality engine (`packages/roster`), its browser data, the builder
 screens (`/lists`) and import/export (app-format text both ways, share links, backups, print)
-work; drag-and-drop and folders/tags are left.** Everything is committed and pushed; the last
-commit is `3a02cf9` (import/export), and its CI and GitHub Pages deploy passed. Nothing is
-half-finished.
+work; drag-and-drop and folders/tags are left.** The last pushed commit is `3a02cf9`
+(import/export; CI and GitHub Pages passed). The 2026-12-04 fixes from building lists for more
+armies (session log) are **not committed yet**. Nothing is half-finished.
 
 ### Try it
 
@@ -56,7 +56,7 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
 - **List builder engine** (`packages/roster`): builds and checks rosters from the
   BattleScribe data generically (see "Phase 2 engine" below).
 - **List builder screens** (see "Phase 2 builder UI" below): My lists, New list, list editor.
-- 82 tests pass, typecheck is clean (packages + web), Prettier is clean, production build passes
+- 86 tests pass, typecheck is clean (packages + web), Prettier is clean, production build passes
   (3,410 pages, including the `/data/*` JSON files).
 - Checked in the browser pane: home, Stormcast faction page, Gardus and Vanguard-Raptors
   warscrolls, tooltips (hover + tap), search, light theme at phone width, rules, RoR, manifestation.
@@ -72,7 +72,9 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
   Back up / Restore (file download, file picker) and the browser's print dialog weren't clicked;
   the backup logic has tests. Import was only checked against a list _written_ in the official
   app's layout, not one exported from the app (see Next steps 1).
-- Builder: only Stormcast was built by hand in the UI; other armies are covered by the engine tests.
+- Builder: built by hand in the UI: Stormcast, Kruleboyz Big Waaagh!, Beasts of Chaos (Legends),
+  Bonesplitterz, Throngankor Alliance (AoR). Other armies are covered by the engine tests and an
+  all-army picker sweep.
 - GitHub Pages: CI and the deploy pass (last on `3a02cf9`). On the live site the service worker
   activates and precaches the main pages, and the data files, search index and prefetch files
   load (no failed requests). The builder was clicked through on a local copy of the export, not
@@ -163,16 +165,15 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
 2. Builder polish: drag-and-drop units between regiments (`moveSelection` exists), folders/tags
    on My lists, change the battle pack of an existing list. Option details could also cover
    Slaves to Darkness marks/wargear and weapon loadouts (today: the unit's warscroll preview).
-3. Build a legal 2,000-point list for a few more armies in the UI (Big Waaagh!, a Legends army,
-   an AoR) to shake out data quirks the tests don't cover.
+3. More armies by hand: done for Big Waaagh!, Beasts of Chaos, Bonesplitterz, Throngankor
+   Alliance (2026-12-04). Worth trying next: Slaves to Darkness (marks, wargear), Soulblight
+   (Legions of Nagash imports), a Regiment of Renown in each, Auxiliary units, Gotrek.
+   The "can't be taken here" message for a hidden pick is generic; it could say why.
 4. Rest of Phase 1: "Download everything for offline" button: precache all pages (or the army
    JSON + a client-rendered fallback) for use at events with no signal.
 
 ## Open questions / known issues
 
-- `npm run dev` only: opening a list right after the dev server starts can fail with
-  "Couldn't load army data (500)" while `/data/roster/[file]` compiles; reload. Static builds
-  are unaffected.
 - Warscroll pages show the **base** points from the faction's entry link; battle-pack points
   modifiers aren't applied there. The builder's engine does apply them (e.g. a Gloomspite shaman
   is 230 on the warscroll, 250 in a 2026-27 list), so the two can differ. Seasonal variants are separate units flagged
@@ -193,7 +194,10 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
 - Builder: the warscroll preview only finds units that are in an army file
   (`unit-index.json`); RoR-only units (in `core.units`) have no preview button.
 - Dev server: the first burst of requests to the `/data/*` routes after a restart can 500 once
-  (a Next dev race while generating static params); a retry works. Production is prebuilt.
+  (a Next dev race while generating static params). The builder's `fetchJson` retries, so it
+  only shows as console errors. Production is prebuilt.
+- Armies in no battle pack (Beastclaw Alfrostun, Matriarch's Mob, Stomper Tribe) can't make a
+  list; New list says so. They're Path to Glory only upstream.
 - After `npm run data:build`, restart the dev server: `lib/data.ts` caches generated files per
   process.
 - 18 faction heroes have no regiment options extracted (Anvil of Apotheosis custom heroes,
@@ -207,6 +211,9 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
   2025-26) may have had different command wording (e.g. All-out Attack's save penalty); not
   tracked. When a new handbook or rules update lands, re-check `src/core-abilities.ts`.
 - The upstream repo has no licence file. Ask the maintainers before any commercial use.
+- Test lists from 2026-12-04 (a Kruleboyz Big Waaagh!, Beasts of Chaos, Bonesplitterz, an
+  empty Beastclaw Alfrostun list from before the battle-pack fix, Throngankor Alliance) are
+  saved in the same IndexedDB. Harmless; delete them if you like.
 - Test lists "Spider Test" (import checks) are saved in the browser pane's IndexedDB for
   localhost:3000. Harmless; delete them if you like.
 - The test list "Decisive Lord-Veritant" was created on sigdex.io in the in-app browser
@@ -284,6 +291,42 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
   and formations not swappable (the one-per-army limit is on an outer group); header overflow at
   375 px.
 - Tests: 65 (forceChoices, swapSelection/blockedBy, view model + text export on the bundles).
+
+### 2026-12-04: Session 3 (lists for more armies in the UI)
+
+Built 2,000-pt lists by hand in the dev server for a Big Waaagh! army, a Legends army (Beasts
+of Chaos), Bonesplitterz and an Army of Renown (Throngankor Alliance), and fixed what broke:
+
+- **Big Waaagh! "equal Ironjawz and Kruleboyz regiments" was always an error.** The data counts
+  with `localConditionGroup type="always"` + negative `repeats` (a weighted sum); the engine
+  now supports it (`repeatTimes`, applied when the total isn't 0).
+- **Category limits weren't checked** ("Headstompa", "Stormcast Exemplar", "Legion
+  Subcommander"... ~110 categories with max 0 per force unless a given leader leads it). Added
+  `Catalog.limitedCategories`, `Evaluator.categoryLimits`, `Checker.checkLimitedCategories`
+  ("<Category>: this regiment's leader doesn't allow one.").
+- **The picker offered units that then errored**: a 5th unit in a full Regiment, and units
+  whose category limit is reached. `choices()` now blocks them ("Regiment is full (4 units)",
+  "Not allowed with this leader"). The importer still adds them (so the error shows).
+- **Murknob with Belcha-banna under a Killaboss on Vulcha (and a Snarlboss in Droggz's Gitmob)
+  weren't offered, and a balanced Big Waaagh! list still errored**: own-modifier order. A
+  selection's category modifiers now run before its other modifiers. An all-army sweep found
+  119 newly offered choices, all consistent with the warscrolls, and no picker-offered unit
+  that then errors (except the Meatfist Grell quirk in DATA.md).
+- **Legends armies had an empty leader picker**: the list is created with "Allow Legends"
+  ticked (`lib/builder/legends.ts`, also used by the importer).
+- **Armies of Renown in no battle pack produced dead lists** (Beastclaw Alfrostun, Matriarch's
+  Mob, Stomper Tribe: Path to Glory only; three Khazalite AoRs are 2026-27 only). The build
+  writes `battlePacksByArmy`; New list offers only those packs and says when there are none.
+- **A pick that became illegal couldn't be removed** (an Arkanaut Admiral's General once High
+  Kyng Valankrom, a WARMASTER, joined: the General toggle vanished). The options panel shows
+  such picks as red "Can't be taken here · click to remove" buttons.
+- **Dev-only 500s on first `/data/*` requests** made a list fail to open; `fetchJson` retries
+  5xx twice.
+- Tests: 86 (Big Waaagh! balance with 2+2 leaders, Legion Subcommander, regiment size in the
+  picker, the two "hidden unless" heroes, battle packs per army, Allow Legends). Typecheck clean.
+- Legal lists checked in the UI: Kruleboyz Big Waaagh! (2 Ironjawz + 2 Kruleboyz regiments),
+  Beasts of Chaos, Bonesplitterz, Throngankor Alliance (Kharadron + Fyreslayer + Valankrom
+  regiments, 1,940 pts, Valankrom as General).
 
 ### 2026-12-02: Session 2, continued (import/export)
 

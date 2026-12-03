@@ -18,6 +18,7 @@ import {
   type Roster,
   type SelNode,
 } from '@aos/roster';
+import { tickAllowLegends } from './legends';
 import type { BuilderArmy } from './types';
 import { buildView } from './view';
 
@@ -211,7 +212,12 @@ export function buildRoster(
   const same = (a: string, b: string) => norm(displayName(a)) === norm(displayName(b));
 
   const add = (parentId: string, name: string): string | undefined => {
-    const c = choices(ev(), parentId).find((x) => same(x.name, name) && !x.blocked);
+    const e = ev();
+    const all = choices(e, parentId).filter((x) => same(x.name, name));
+    // A unit the list has but the rules don't allow (a full regiment, a hero its leader can't
+    // take) is still imported, so the problem shows instead of the unit going missing.
+    const c =
+      all.find((x) => !x.blocked) ?? (e.byId.get(parentId)?.kind === 'force' ? all[0] : undefined);
     if (!c) return undefined;
     const res = addSelection(cat, roster, parentId, c.entryId);
     roster = res.roster;
@@ -253,13 +259,9 @@ export function buildRoster(
 
   // Legends units only show up once "Allow Legends" is ticked: tick it if a unit needs it.
   const allowLegends = () => {
-    const c = choices(ev(), topId).find(
-      (x) =>
-        /allow legends/i.test(x.name) &&
-        !ev().root.forces[0]!.selections.some((s) => s.data.entryId === x.entryId),
-    );
-    if (!c) return false;
-    roster = addSelection(cat, roster, topId, c.entryId).roster;
+    const next = tickAllowLegends(cat, roster);
+    if (next === roster) return false;
+    roster = next;
     return true;
   };
 

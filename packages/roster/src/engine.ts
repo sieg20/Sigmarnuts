@@ -8,6 +8,7 @@
  * and other nodes' latest states. That makes "the first hero in a regiment is its leader" stable.
  */
 import type {
+  CategoryEntry,
   Condition,
   ConditionGroup,
   Constraint,
@@ -366,10 +367,19 @@ export class Evaluator {
         }
         this.applyMod(ext.mod, n.state, ext.times);
       }
-      this.applyAll(n.def.entry.modifiers, n.def.entry.modifierGroups, n, n.state, 1);
+      // Categories first (modifier groups included), so the entry's other modifiers see what it
+      // is: "hidden unless Mob Wrangler" on a Murknob was evaluated before the group that adds
+      // Mob Wrangler, and a Big Waaagh! hero's "equal numbers of regiments" error (which counts
+      // Regimental Leaders, itself included) came before the modifier making it the leader.
+      const { modifiers, modifierGroups } = n.def.entry;
+      this.applyAll(modifiers, modifierGroups, n, n.state, 1, 'category');
       const now = [...waiting].filter((c) => n.state.categories.has(c));
-      if (!now.length) break;
-      gained = new Set([...gained, ...now]);
+      if (now.length && round < 3) {
+        gained = new Set([...gained, ...now]);
+        continue;
+      }
+      this.applyAll(modifiers, modifierGroups, n, n.state, 1, 'rest');
+      break;
     }
     // A group's conditions are evaluated from the selection (or force) that owns the group,
     // e.g. "parent instanceOf <battle pack>" on a group under a root selection.
@@ -384,6 +394,14 @@ export class Evaluator {
     for (const k of g.entry.constraints) s.limits.set(k.id, k.value);
     this.applyAll(g.entry.modifiers, g.entry.modifierGroups, ctx, s, 1);
     return s;
+  }
+
+  /** Effective limits of a category's own constraints, evaluated in a force. */
+  categoryLimits(c: CategoryEntry, f: ForceNode): Map<string, number> {
+    const s = emptyState(c.name);
+    for (const k of c.constraints) s.limits.set(k.id, k.value);
+    this.applyAll(c.modifiers, c.modifierGroups, f, s, 1);
+    return s.limits;
   }
 
   /**
@@ -441,7 +459,7 @@ export class Evaluator {
             !m.affects && m.scope === 'root-entry' && n.parent.kind === 'selection';
           if (!isAffects && !isRootScoped) continue;
           if (!this.conditionsPass(m, n)) continue;
-          const t = this.repeatTimes(m.repeats, n) * times;
+          const t = this.repeatTimes(m, n) * times;
           if (t === 0) continue;
           if (isRootScoped) {
             out.push({ mod: m, times: t, base: n, only: rootEntryOf(n) });
@@ -455,7 +473,7 @@ export class Evaluator {
         }
         for (const g of groups) {
           if (!this.conditionsPass(g, n)) continue;
-          const t = this.repeatTimes(g.repeats, n);
+          const t = this.repeatTimes(g, n);
           if (t === 0) continue;
           visit(g.modifiers, g.modifierGroups, times * t);
         }
@@ -466,9 +484,17 @@ export class Evaluator {
   }
 
   /** Apply a definition's own modifiers (not the ones aimed at other nodes) to `state`. */
-  applyAll(mods: Modifier[], groups: ModifierGroup[], self: Node, state: NodeState, times: number) {
+  applyAll(
+    mods: Modifier[],
+    groups: ModifierGroup[],
+    self: Node,
+    state: NodeState,
+    times: number,
+    phase: 'all' | 'category' | 'rest' = 'all',
+  ) {
     for (const m of mods) {
       if (m.affects) continue; // profiles/characteristics, or other entries (see collectExternal)
+      if (phase !== 'all' && (m.field === 'category') !== (phase === 'category')) continue;
       if (m.scope && m.scope !== 'self') {
         // scope=root-entry on the root entry itself is just "self"; anything else targets
         // another node and is handled by collectExternal.
@@ -480,13 +506,13 @@ export class Evaluator {
           continue;
       }
       if (!this.conditionsPass(m, self)) continue;
-      const t = this.repeatTimes(m.repeats, self) * times;
-      if (t > 0) this.applyMod(m, state, t);
+      const t = this.repeatTimes(m, self) * times;
+      if (t !== 0) this.applyMod(m, state, t);
     }
     for (const g of groups) {
       if (!this.conditionsPass(g, self)) continue;
-      const t = this.repeatTimes(g.repeats, self) * times;
-      if (t > 0) this.applyAll(g.modifiers, g.modifierGroups, self, state, t);
+      const t = this.repeatTimes(g, self) * times;
+      if (t !== 0) this.applyAll(g.modifiers, g.modifierGroups, self, state, t, phase);
     }
   }
 
@@ -555,10 +581,23 @@ export class Evaluator {
     target.set(f, cur);
   }
 
-  private repeatTimes(repeats: Repeat[], self: Node): number {
-    if (!repeats.length) return 1;
+  /**
+   * How many times a modifier (group) applies: the sum of its `<repeat>`s plus its
+   * `type="always"` local condition groups, which New Recruit uses as weighted counts (matching
+   * selections / value x repeats, and repeats can be negative). The Big Waaagh! "equal numbers of
+   * Ironjawz and Kruleboyz regiments" error is -1 per Ironjawz leader and +1 per Kruleboyz
+   * leader, so it applies whenever the total isn't 0. With neither, 1.
+   */
+  private repeatTimes(
+    holder: { repeats: Repeat[]; localConditionGroups: LocalConditionGroup[] },
+    self: Node,
+  ): number {
+    const weighted = holder.localConditionGroups.filter((l) => (l.type as string) === 'always');
+    if (!holder.repeats.length && !weighted.length) return 1;
     let total = 0;
-    for (const r of repeats) {
+    for (const l of weighted)
+      if (l.value) total += Math.floor(this.localCount(l, self) / l.value) * (l.repeats ?? 1);
+    for (const r of holder.repeats) {
       const scope = this.scopeNode(self, r.scope);
       if (!scope || !r.value) continue;
       const n = this.tally(
@@ -603,9 +642,14 @@ export class Evaluator {
 
   /** Count the selections in scope that satisfy the group's conditions (each tested as `self`). */
   private localGroup(l: LocalConditionGroup, self: Node): boolean {
+    // "always" groups are weighted counts for repeatTimes, not a test.
     if ((l.type as string) === 'always') return true;
+    return compare(l.type, this.localCount(l, self), l.value);
+  }
+
+  private localCount(l: LocalConditionGroup, self: Node): number {
     const scope = this.scopeNode(self, l.scope);
-    if (!scope) return compare(l.type, 0, l.value);
+    if (!scope) return 0;
     let n = 0;
     for (const s of this.gather(scope, !!l.includeChildSelections, !!l.includeChildForces)) {
       const ok =
@@ -613,7 +657,7 @@ export class Evaluator {
         l.conditionGroups.every((cg) => this.conditionGroup(cg, s));
       if (ok) n += count(s);
     }
-    return compare(l.type, n, l.value);
+    return n;
   }
 
   condition(c: Condition, self: Node): boolean {

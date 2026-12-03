@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { Badge } from '@/components/Badge';
 import { loadCatalog } from '@/lib/builder/catalog';
+import { tickAllowLegends } from '@/lib/builder/legends';
 import { toSaved } from '@/lib/builder/saved';
 import { buildView } from '@/lib/builder/view';
 import { putList } from '@/lib/builder/store';
@@ -26,6 +27,11 @@ export function NewList({ ctx }: { ctx: BuilderContext }) {
   const [error, setError] = useState<string | null>(null);
 
   const army = ctx.armies.find((a) => a.id === armyId);
+  // Battle packs list the armies they allow; offer only those for this army.
+  const packsFor = (a: BuilderArmy) =>
+    packs.filter((p) => ctx.index.battlePacksByArmy[a.id]?.includes(p.id));
+  const armyPacks = army ? packsFor(army) : packs;
+  const pack = armyPacks.some((p) => p.id === packId) ? packId : (armyPacks.at(-1)?.id ?? '');
 
   const tree = useMemo(() => {
     const q = filter.trim().toLowerCase();
@@ -46,17 +52,19 @@ export function NewList({ ctx }: { ctx: BuilderContext }) {
   }, [ctx.armies, filter, showLegends]);
 
   async function create() {
-    if (!army) return;
+    if (!army || !pack) return;
     setBusy(true);
     setError(null);
     try {
       const cat = await loadCatalog(ctx, army.id);
-      const roster = createRoster(cat, {
+      let roster = createRoster(cat, {
         name: name.trim() || `${army.name} list`,
         catalogueId: army.id,
-        forceEntryId: packId,
+        forceEntryId: pack,
         costLimits: { [POINTS]: points },
       });
+      // Every unit of a Legends army is Legends: without this, nothing could be added.
+      if (army.legends) roster = tickAllowLegends(cat, roster);
       await putList(toSaved(ctx, roster, buildView(evaluate(cat, roster), ctx.index)));
       router.push(`/lists/edit?id=${roster.id}`);
     } catch (e) {
@@ -79,7 +87,11 @@ export function NewList({ ctx }: { ctx: BuilderContext }) {
         {sub ? a.name.replace(/^.* - /, '') : a.name}
         {a.legends && <Badge className="ml-2">Legends</Badge>}
       </span>
-      {sub && <span className="text-xs text-muted">Army of Renown</span>}
+      {!packsFor(a).length ? (
+        <span className="text-xs text-muted">Not in any battle pack</span>
+      ) : (
+        sub && <span className="text-xs text-muted">Army of Renown</span>
+      )}
     </button>
   );
 
@@ -142,17 +154,24 @@ export function NewList({ ctx }: { ctx: BuilderContext }) {
           <label className="block text-sm">
             <span className="text-muted">Battle pack</span>
             <select
-              value={packId}
+              value={pack}
               onChange={(e) => setPackId(e.target.value)}
+              disabled={!armyPacks.length}
               className="mt-1 w-full rounded-md border border-border bg-bg px-3 py-2"
             >
-              {packs.map((p) => (
+              {armyPacks.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
                 </option>
               ))}
             </select>
           </label>
+          {army && !armyPacks.length && (
+            <p className="text-sm text-muted">
+              No battle pack in the rules data includes this army yet (it may be for Path to Glory
+              only), so a list for it can&apos;t take any units.
+            </p>
+          )}
           <div className="text-sm">
             <span className="text-muted">Points limit</span>
             <div className="mt-1 flex gap-2">
@@ -184,7 +203,7 @@ export function NewList({ ctx }: { ctx: BuilderContext }) {
           </div>
           <button
             type="button"
-            disabled={!army || busy}
+            disabled={!army || !pack || busy}
             onClick={create}
             className="w-full rounded-md bg-accent px-4 py-2.5 font-semibold text-accent-contrast disabled:opacity-50"
           >

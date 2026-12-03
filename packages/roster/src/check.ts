@@ -162,8 +162,37 @@ export class Checker {
       }
     }
 
+    this.checkLimitedCategories(f);
     this.checkChildForces(f, f.def, ev.cat.childForces(f.def));
     this.checkDefs(f, this.rootDefsFor(f));
+  }
+
+  /**
+   * Limits written on a category itself, counted in this force. Upstream uses them for units
+   * that may only join a regiment led by certain leaders: such a unit gets the category (e.g.
+   * "Stormcast Exemplar") as a non-leader in a regiment, and the category allows none per force
+   * unless one of those leaders leads it. Only categories someone in the force has are checked.
+   */
+  private checkLimitedCategories(f: ForceNode) {
+    const ev = this.ev;
+    for (const c of ev.cat.limitedCategories(f.catalogueId)) {
+      const holders = [...ev.gather(f, true, false)].filter((s) => s.state.categories.has(c.id));
+      if (!holders.length) continue;
+      const limits = ev.categoryLimits(c, f);
+      for (const k of c.constraints) {
+        if (k.field !== 'selections' || k.scope !== 'force') continue;
+        const value = limits.get(k.id) ?? k.value;
+        if (value < 0) continue;
+        const n = ev.tally(f, c.id, k.field, !!k.includeChildSelections, !!k.includeChildForces);
+        if (!violated(k.type, n, value)) continue;
+        const text =
+          k.type === 'max' && value === 0
+            ? `${displayName(c.name)}: this regiment's leader doesn't allow one.`
+            : describe(k, value, n, c.name, f);
+        for (const s of holders)
+          this.add({ level: 'error', text, nodeId: s.id }, `${k.id}|${f.id}|${s.id}`);
+      }
+    }
   }
 
   /** Count-of-forces constraints ("at most 5 regiments", "at most 1 battle pack"). */
@@ -435,6 +464,41 @@ export function choices(ev: Evaluator, containerId: string): Choice[] {
               : `Limit of ${value} reached`;
         blockedBy = i < own ? 'entry' : 'group';
         break;
+      }
+    }
+    // The force's own size limit ("a regiment has at most 4 units").
+    if (!blocked && container.kind === 'force') {
+      for (const k of ev.forceConstraints(container)) {
+        if (k.type === 'min' || k.field !== 'selections' || k.scope !== 'self') continue;
+        const value = container.state.limits.get(k.id) ?? k.value;
+        if (value < 0) continue;
+        let n = 0;
+        for (const s of ev.gather(container, !!k.includeChildSelections, false)) n += s.data.number;
+        if (n + 1 > value) {
+          blocked = `${displayName(container.state.name)} is full (${plural(value, 'unit')})`;
+          blockedBy = 'entry';
+          break;
+        }
+      }
+    }
+    // Categories with limits of their own ("Stormcast Exemplar: only under certain leaders").
+    const force = container.kind === 'force' ? container : container.force;
+    if (!blocked && force) {
+      for (const c of ev.cat.limitedCategories(force.catalogueId)) {
+        if (!cand.state.categories.has(c.id)) continue;
+        const values = ev.categoryLimits(c, force);
+        for (const k of c.constraints) {
+          if (k.type === 'min' || k.field !== 'selections' || k.scope !== 'force') continue;
+          const value = values.get(k.id) ?? k.value;
+          if (value < 0) continue;
+          const n = ev.tally(force, c.id, k.field, !!k.includeChildSelections, false);
+          if (n + 1 > value) {
+            blocked = value === 0 ? 'Not allowed with this leader' : `Limit of ${value} reached`;
+            blockedBy = 'entry';
+            break;
+          }
+        }
+        if (blocked) break;
       }
     }
     out.push({

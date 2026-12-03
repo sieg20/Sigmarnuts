@@ -18,6 +18,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bundleCatalogue, compactFile, stripForEngine, type BsFile } from '@aos/bsdata';
 import { loadDataset } from '@aos/bsdata/node';
+import { Catalog, createRoster, evaluate, forceChoices } from '@aos/roster';
 import { extractAll } from './extract/index.ts';
 import { Army, Core, Manifest, RosterIndex } from './schema.ts';
 
@@ -89,6 +90,24 @@ const rorText = rorBundle ? JSON.stringify(rorBundle) : '';
 const rorForces = ds.gameSystem.forceEntries
   .filter((f) => !f.forceEntryLinks.length && rorText.includes(`"${f.id}"`))
   .map((f) => f.id);
+// Which battle packs let each army add a force (a Regiment...): the packs whitelist armies.
+const engine = new Catalog(ds);
+const battlePacksByArmy = Object.fromEntries(
+  manifest.armies.map((a) => [
+    a.id,
+    battlePacks
+      .filter((p) => {
+        const r = createRoster(engine, {
+          name: '',
+          catalogueId: a.id,
+          forceEntryId: p.id,
+          costLimits: {},
+        });
+        return forceChoices(evaluate(engine, r).ev, r.forces[0]!.id).length > 0;
+      })
+      .map((p) => p.id),
+  ]),
+);
 writeFileSync(
   join(rosterDir, 'index.json'),
   JSON.stringify(
@@ -97,6 +116,7 @@ writeFileSync(
       regimentsOfRenownId: ror?.id ?? null,
       battlePacks,
       regimentOfRenownForces: rorForces,
+      battlePacksByArmy,
     }),
   ),
 );

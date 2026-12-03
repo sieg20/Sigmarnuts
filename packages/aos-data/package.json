@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@aos/bsdata": "*",
+    "@aos/roster": "*",
     "zod": "^3.24.1"
   }
 }

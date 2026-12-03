@@ -4,6 +4,7 @@
  * (the engine compares definitions by reference).
  */
 import type {
+  CategoryEntry,
   Dataset,
   ForceEntry,
   ForceEntryLink,
@@ -37,6 +38,7 @@ export class Catalog {
   private childCache = new WeakMap<object, DefNode[]>();
   private rootCache = new Map<string, DefNode[]>();
   private forceIndex = new Map<string, ForceEntry>();
+  private categoryCache = new Map<string, CategoryEntry[]>();
 
   constructor(ds: Dataset) {
     this.ds = ds;
@@ -54,6 +56,27 @@ export class Catalog {
 
   forceEntry(id: string): ForceEntry | undefined {
     return this.forceIndex.get(id);
+  }
+
+  /**
+   * Categories with limits of their own, visible from a catalogue (the first definition of an id
+   * wins). Upstream uses them for heroes that may only join regiments led by certain leaders:
+   * "Stormcast Exemplar: none in a force, or 1 if its leader is Lord-Imperatant, ...".
+   */
+  limitedCategories(catalogueId: string): CategoryEntry[] {
+    let out = this.categoryCache.get(catalogueId);
+    if (!out) {
+      const seen = new Set<string>();
+      out = [];
+      for (const idx of this.ds.scope(catalogueId))
+        for (const c of idx.file.categoryEntries) {
+          if (seen.has(c.id)) continue;
+          seen.add(c.id);
+          if (c.constraints.length) out.push(c);
+        }
+      this.categoryCache.set(catalogueId, out);
+    }
+    return out;
   }
 
   /** Top-level force entries (battle packs). */

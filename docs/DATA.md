@@ -128,6 +128,32 @@ Conditions use scopes `self`, `parent`, `ancestor`, `force`, `roster`, `primary-
 Cost types: `points` (pts), plus hidden `Destiny Points`, `Force Category - PTG`,
 `Force Category - GHB` (used as flags in conditions, e.g. `childId="any" field="<costTypeId>"`).
 
+- **`localConditionGroup type="always"`** (with `repeats`, which can be negative) is New
+  Recruit's weighted count: it never gates anything; it adds `floor(count / value) * repeats`
+  to the modifier's repeat total. Only `Big Waaagh!.cat` uses it (on 27 heroes): -1 per
+  Ironjawz Regimental Leader, +1 per Kruleboyz one, and the "equal numbers of regiments" error
+  applies when the total isn't 0. So a modifier can apply a negative number of times; the
+  engine applies it whenever the total isn't 0.
+- **Constraints written on a `categoryEntry`** (~110 categories: "Stormcast Exemplar",
+  "Headstompa", "Mob Wrangler", "Legion Subcommander", "Maw Nomad", "Herd Alpha"...): typically
+  max 0 per force (`scope="force"`, `includeChildSelections`), raised to 1 by the category's
+  own modifiers when a particular leader leads the Regiment. Units _gain_ the category (through
+  their modifier groups) when they're a non-leader in a Regiment with a leader, so the limit
+  means "only under this leader". They apply to every selection holding the category; the
+  engine evaluates the category's modifiers against the force.
+- **Own-modifier order matters.** A unit's plain modifiers (e.g. "hidden unless it has the
+  Regimental Option category") can depend on categories its own modifier _groups_ add (incl.
+  the set-primary Regimental Leader). The engine applies a selection's category modifiers first,
+  then the rest (see DECISIONS.md, 2026-12-04).
+- **Battle packs whitelist armies.** The Regiment force link in each GHB battle pack is hidden
+  by default and unhidden by conditions listing catalogue ids, so an army missing from a pack's
+  list can't take any Regiment there. As of `57a757a`: Beastclaw Alfrostun, Matriarch's Mob and
+  Stomper Tribe are in no battle pack (they import Path to Glory catalogues); Khazalite Fyrd of
+  Fyrepeak, Throng of Valankrom and Throngankor Alliance are only in GHB 2026-27. The build
+  records this as `index.json` `battlePacksByArmy`.
+- A **Legends army** (every unit [LEGENDS]) can't add anything until the roster's "Allow
+  Legends" option is ticked; the builder ticks it when such a list is created.
+
 ## Rosters (how a list is encoded)
 
 - A roster has one top-level force per battle pack (`General's Handbook 2025-26` etc., in the
@@ -213,4 +239,6 @@ B`; sections `General’s Regiment` (first, unnumbered) then `Regiment 1`, `Regi
   that flatten containers by name must not confuse them (ours did until 2026-11-30).
 
 - 13 duplicate ids inside `Hedonites of Slaanesh - Library.cat`, 1 in the `.gst` (first wins).
+- Meatfist (Gloomspite AoR): Grell Firefist has no Regimental Leader modifier there, so in a
+  regiment with a Tyrant the Tyrant leads and Grell isn't allowed. Upstream data, left as is.
 - No licence file in the upstream repo.

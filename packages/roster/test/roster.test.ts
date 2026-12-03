@@ -181,10 +181,14 @@ describe.skipIf(!hasData)('roster engine (real data)', () => {
     const b = builder('Stormcast Eternals');
     const r1 = b.regiment();
     const lc = b.pick(r1, 'Lord-Celestant');
-    for (let i = 0; i < 4; i++) b.pick(r1, 'Vindictors');
+    const vindictors = () => b.options(r1).find((c) => c.name === 'Vindictors')!;
+    for (let i = 0; i < 3; i++) b.pick(r1, 'Vindictors');
+    expect(vindictors().blocked).toBe('Regiment is full (4 units)');
+    b.pick(r1, 'Vindictors');
     expect(b.errors()).toContain('Regiment can include at most 4 units (it has 5).');
     b.pick(lc, 'General');
     expect(b.errors().filter((e) => e.startsWith('Regiment can include'))).toEqual([]);
+    expect(vindictors().blocked).toBe('Regiment is full (5 units)');
   });
 
   it('needs exactly one general', () => {
@@ -257,9 +261,46 @@ describe.skipIf(!hasData)('roster engine (real data)', () => {
     const heroes = b.options(r1).map((c) => c.name);
     expect(heroes).toEqual(expect.arrayContaining(['Megaboss', 'Killaboss with Stab-grot']));
     b.pick(r1, 'Megaboss');
-    expect(
-      b.errors().some((e) => e.startsWith('Big Waaagh! rosters must have equal numbers')),
-    ).toBe(true);
+    const unequal = () =>
+      b.errors().some((e) => e.startsWith('Big Waaagh! rosters must have equal numbers'));
+    expect(unequal()).toBe(true);
+    // -1 per Ironjawz-led regiment, +1 per Kruleboyz-led one: equal numbers clear the error.
+    b.pick(b.regiment(), 'Killaboss with Stab-grot');
+    expect(unequal()).toBe(false);
+    b.pick(b.regiment(), 'Ardboy Big Boss');
+    expect(unequal()).toBe(true);
+    // Every hero must count itself: on the Swampcalla the error comes before the modifier that
+    // makes it a Regimental Leader.
+    b.pick(b.regiment(), 'Swampcalla Shaman with Pot-grot');
+    expect(unequal()).toBe(false);
+    b.pick(b.regiment(), 'Hobgrot Slittaboss');
+    expect(unequal()).toBe(true);
+  });
+
+  it('applies limits written on a category (a Legion Subcommander only under Katakros)', () => {
+    const b = builder('Ossiarch Bonereapers');
+    const allowed = b.regiment();
+    b.pick(allowed, 'Katakros, Mortarch of the Necropolis');
+    b.pick(allowed, 'Liege-Mortek');
+    expect(b.errors().filter((e) => e.includes('Legion Subcommander'))).toEqual([]);
+
+    const other = b.regiment();
+    b.pick(other, 'Mortisan Boneshaper');
+    const liege = b.options(other).find((c) => c.name === 'Liege-Mortek')!;
+    expect(liege.blocked).toBe('Not allowed with this leader');
+    b.roster = addSelection(cat, b.roster, other, liege.entryId).roster;
+    expect(b.errors()).toContain("Legion Subcommander: this regiment's leader doesn't allow one.");
+  });
+
+  it('offers heroes whose entry gains its category after a "hidden unless" check', () => {
+    // Both were hidden: the entry's "hidden unless ..." modifier was evaluated before the
+    // modifier group that adds the category it checks (plain modifiers ran before groups).
+    const kb = builder('Kruleboyz');
+    const r1 = kb.regiment();
+    kb.pick(r1, 'Killaboss on Corpse-rippa Vulcha');
+    expect(kb.options(r1).map((c) => c.name)).toContain('Murknob with Belcha-banna');
+    const gm = builder("Gloomspite Gitz - Droggz's Gitmob");
+    expect(gm.options(gm.regiment()).map((c) => c.name)).toContain('Snarlboss');
   });
 
   it('lists the forces that can be added, with their catalogue', () => {

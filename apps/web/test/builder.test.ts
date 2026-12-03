@@ -17,6 +17,7 @@ import {
   type Roster,
 } from '@aos/roster';
 import { buildDetailIndex } from '../src/lib/builder/details';
+import { tickAllowLegends } from '../src/lib/builder/legends';
 import { listToText } from '../src/lib/builder/text';
 import { buildView } from '../src/lib/builder/view';
 
@@ -69,6 +70,28 @@ describe.skipIf(!hasData)('list builder view (generated bundles)', () => {
     // to make the auto-add flip between 2 and 0 and leave both weapons missing.
     const issues = buildView(evaluate(cat, r), index).issues.map((i) => i.text);
     expect(issues.filter((t) => /Burning Head|Lifeswarm|Gnashing/.test(t))).toEqual([]);
+  });
+
+  it('knows which battle packs each army can use', () => {
+    const manifest = JSON.parse(readFileSync(join(dir, '../manifest.json'), 'utf8'));
+    const id = (name: string): string =>
+      manifest.armies.find((a: { name: string }) => a.name === name).id;
+    expect(index.battlePacksByArmy[armyId]).toEqual(index.battlePacks.map((p) => p.id));
+    // No battle pack lists these Path to Glory Armies of Renown.
+    expect(index.battlePacksByArmy[id('Ogor Mawtribes - Beastclaw Alfrostun')]).toEqual([]);
+  });
+
+  it('ticks Allow Legends so a Legends army can pick a leader', () => {
+    const beasts = load('Beasts of Chaos');
+    const r = newList(beasts.cat, beasts.id);
+    const leaders = (x: Roster) => {
+      const reg = addForce(beasts.cat, x, x.forces[0]!.id, '376a-6b97-8699-dd59');
+      return choices(evaluate(beasts.cat, reg.roster).ev, reg.id).map((c) => c.name);
+    };
+    expect(leaders(r)).toEqual([]);
+    const ticked = tickAllowLegends(beasts.cat, r);
+    expect(leaders(ticked)).toContain('Beastlord');
+    expect(tickAllowLegends(beasts.cat, ticked)).toBe(ticked);
   });
 
   it('lets Lord Skreech Verminking take a Master Moulder into his regiment', () => {

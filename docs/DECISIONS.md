@@ -202,3 +202,44 @@ the user picks it. Share links carry the whole list in the URL fragment (deflate
 entry ids and counts only), so they work on GitHub Pages with no server and the list never
 reaches one; a version prefix (`1.`) leaves room to change the packing. Backups are one JSON
 file of every saved list; restoring never overwrites a list edited on this device since.
+
+## 2026-12-04: A selection's category modifiers are applied before its other modifiers
+
+BattleScribe doesn't define the order of a selection's own modifiers. We used to apply plain
+modifiers before modifier groups, which broke units whose "hidden unless Regimental Option"
+(or an error modifier) depends on a category one of their own groups adds: the picker didn't
+offer a Murknob with Belcha-banna under a Killaboss on Vulcha, and a Big Waaagh! list with equal
+Ironjawz and Kruleboyz regiments still errored. Now each pass applies external modifiers, then
+the selection's own `category` modifiers (plain and grouped), re-runs once more if that added a
+category something else waits on, then the rest. Across every army this only _added_ picker
+choices (119, all consistent with the warscrolls' regiment options); no list became illegal.
+
+## 2026-12-04: The picker blocks what the checker would flag at once
+
+`choices()` now also marks as blocked: a unit when its force is full (force-level max on
+selections, e.g. a Regiment's "leader + 3", shown as "Regiment is full (4 units)"), and a unit
+holding a category whose limit is reached in that force ("Not allowed with this leader" when
+the limit is 0). Offering them and then showing an error was confusing. The importer doesn't
+skip such lines: it falls back to adding the entry anyway when the parent is a force, so an
+imported list that breaks a rule shows the error instead of silently losing a unit.
+
+## 2026-12-04: Which battle packs an army can use is computed at build time
+
+The New list screen only offers the battle packs whose Regiment force the army can add
+(`battlePacksByArmy` in `index.json`, computed by `data:build` with the roster engine), and
+says so when an army is in none. Computing it in the browser would need the army's bundle
+before the user picks; reading the whitelist conditions directly would duplicate engine logic.
+`@aos/aos-data` now depends on `@aos/roster` for this (build script only).
+
+## 2026-12-04: A pick the data no longer allows stays visible, in red, so it can be removed
+
+An option already picked can become hidden later (a General once a WARMASTER joins the army).
+Hidden entries aren't choices, so its button used to vanish while "General can't be taken here"
+stayed. The options panel now lists such picks as red "Can't be taken here · click to remove"
+buttons. It's the same set the checker reports, so legal lists never show one.
+
+## 2026-12-04: Data fetches retry server errors
+
+`fetchJson` retries a 5xx twice (300 ms, 600 ms). Only `npm run dev` produces them (the first
+request to a `/data/*` route while it compiles), but a list failing to open until a reload
+looked like a real bug. 4xx and network errors still fail at once.

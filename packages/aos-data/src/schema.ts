@@ -329,5 +329,11 @@ export const RosterIndex = z.object({
   battlePacks: z.array(z.object({ id: z.string(), name: z.string() })),
   /** Child forces that take their units from the Regiments of Renown catalogue. */
   regimentOfRenownForces: z.array(z.string()),
+  /**
+   * Battle packs (ids) in which each army (by catalogue id) can add a regiment. Battle packs
+   * list the armies they allow; an army no pack lists (e.g. some Path to Glory-only Armies of
+   * Renown) maps to [].
+   */
+  battlePacksByArmy: z.record(z.array(z.string())),
 });
 export type RosterIndex = z.infer<typeof RosterIndex>;
