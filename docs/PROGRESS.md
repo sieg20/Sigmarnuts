@@ -7,9 +7,9 @@ The live handoff document. **Update it at the end of every session.**
 **Phase 0 is complete. Phase 1 (rules browser) is usable (1 item left: offline download). Phase 2 (list
 builder) is usable: the legality engine (`packages/roster`), its browser data, the builder
 screens (`/lists`) and import/export (app-format text both ways, share links, backups, print)
-work; drag-and-drop and folders/tags are left.** The last pushed commit is `3a02cf9`
-(import/export; CI and GitHub Pages passed). The 2026-12-04 fixes from building lists for more
-armies (session log) are **not committed yet**. Nothing is half-finished.
+work; drag-and-drop and folders/tags are left.** Everything is committed and pushed;
+the 2026-12-04 fixes from building lists for more armies (session log) are `a72b557`. Its CI /
+GitHub Pages run wasn't checked (`3a02cf9`, the one before, passed). Nothing is half-finished.
 
 ### Try it
 
