@@ -47,7 +47,7 @@ Everything works on the device without an account until Phase 4.
       panel, warscroll preview, undo/redo (`/lists`)
 - [x] Read before you pick: rules text for every battle formation, lore (+ the manifestations'
       warscrolls), enhancement, battle tactic card and Regiment of Renown, with "Compare all"
-- [ ] Drag-and-drop units between regiments
+- [x] Drag-and-drop units between regiments (also a "Move to…" list for touch and keyboard)
 - [x] Lists saved on the device (IndexedDB), duplicate/delete
 - [ ] Folders and tags for lists
 - [x] Import/export: official Warhammer app text format (both ways), PDF/print, server-free

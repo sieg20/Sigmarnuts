@@ -26,6 +26,8 @@ import {
   createRoster,
   evaluate,
   forceChoices,
+  moveSelection,
+  moveTargets,
   normalize,
   remove,
   swapSelection,
@@ -339,6 +341,35 @@ describe.skipIf(!hasData)('roster engine (real data)', () => {
       .selections.map((s) => s.state.name);
     expect(picked).toContain('Shock and Awe');
     expect(picked).not.toContain('Staunch Defender');
+  });
+
+  it('says where a unit can move, then moves it', () => {
+    const b = builder('Stormcast Eternals');
+    const r1 = b.regiment();
+    const kq = b.pick(r1, 'Knight-Questor');
+    b.pick(kq, 'General');
+    const r2 = b.regiment();
+    const lc = b.pick(r2, 'Lord-Celestant');
+    const v = b.pick(r2, 'Vindictors');
+    const empty = b.regiment();
+    const full = b.regiment();
+    b.pick(full, 'Lord-Celestant');
+    for (let i = 0; i < 3; i++) b.pick(full, 'Vindictors');
+    const aux = b.regiment(AUXILIARY);
+
+    const targets = (id: string) =>
+      Object.fromEntries(moveTargets(cat, b.roster, id).map((t) => [t.forceId, t.blocked ?? 'ok']));
+    // Not under a Knight-Questor, not into a regiment with no leader yet, not into a full one.
+    expect(targets(v)).toEqual({ [full]: 'Regiment is full (4 units)', [aux]: 'ok' });
+    // A hero can lead the empty regiment. Judged as if it had left: a second General isn't
+    // the reason the Knight-Questor can't go anywhere.
+    expect(targets(lc)[empty]).toBe('ok');
+    expect(Object.values(targets(kq))).not.toContain('Limit of 1 per army reached');
+
+    b.roster = moveSelection(cat, b.roster, v, aux);
+    const node = b.result().ev.byId.get(v)!;
+    expect(node.kind === 'selection' && node.parent.id).toBe(aux);
+    expect(b.errors().some((e) => e.startsWith('Vindictors'))).toBe(false);
   });
 
   it('keeps going when a saved entry no longer exists', () => {

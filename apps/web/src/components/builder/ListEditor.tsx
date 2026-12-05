@@ -36,6 +36,7 @@ import {
 import { EditorContext, useEditor, type DetailsTarget, type EditorApi } from './context';
 import { CasterBadges } from './CasterBadges';
 import { DetailsSheet } from './DetailsSheet';
+import { MoveGrip, MoveProvider, useMove, type DropState } from './Move';
 import { hasOptions, Options } from './Options';
 import { Picker, type PickerItem } from './Picker';
 import { WarscrollPreview } from './WarscrollPreview';
@@ -186,6 +187,17 @@ function Editor({ ctx, saved, cat }: { ctx: BuilderContext; saved: SavedList; ca
     );
   };
 
+  /** Scroll to a unit that just moved and flash it. */
+  const showMoved = useCallback((id: string) => {
+    requestAnimationFrame(() => {
+      const el = document.getElementById(`row-${id}`);
+      el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      el?.animate([{ backgroundColor: 'color-mix(in srgb, var(--accent) 20%, transparent)' }, {}], {
+        duration: 1000,
+      });
+    });
+  }, []);
+
   const army = armyOf(ctx, roster);
   const pack = battlePackOf(ctx, roster);
 
@@ -204,15 +216,23 @@ function Editor({ ctx, saved, cat }: { ctx: BuilderContext; saved: SavedList; ca
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_19rem]">
         <div className="min-w-0 space-y-6">
           <ArmyOptions view={view} expanded={expanded} setOpen={setOpen} addAndOpen={addAndOpen} />
-          {view.forces.map((f) => (
-            <ForceCard
-              key={f.id}
-              force={f}
-              expanded={expanded}
-              setOpen={setOpen}
-              addAndOpen={addAndOpen}
-            />
-          ))}
+          <MoveProvider
+            cat={cat}
+            roster={roster}
+            forces={view.forces}
+            edit={api.edit}
+            onMoved={showMoved}
+          >
+            {view.forces.map((f) => (
+              <ForceCard
+                key={f.id}
+                force={f}
+                expanded={expanded}
+                setOpen={setOpen}
+                addAndOpen={addAndOpen}
+              />
+            ))}
+          </MoveProvider>
           <AddForces view={view} ctx={ctx} addAndOpen={addAndOpen} />
         </div>
         <aside className="lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:self-start lg:overflow-y-auto">
@@ -431,16 +451,31 @@ function IssueLines({ issues }: { issues: PlacedIssue[] }) {
 
 type SetOpen = (id: string, open: boolean) => void;
 
-function SelectionRow({ s, open, setOpen }: { s: SelectionView; open: boolean; setOpen: SetOpen }) {
+function SelectionRow({
+  s,
+  open,
+  setOpen,
+  moveFrom,
+  dragging,
+}: {
+  s: SelectionView;
+  open: boolean;
+  setOpen: SetOpen;
+  /** The force it's in, when it can be moved to another one. */
+  moveFrom?: string;
+  /** It's being dragged. */
+  dragging?: boolean;
+}) {
   const { cat, ev, edit, preview, hasWarscroll } = useEditor();
   const expandable = hasOptions(ev, s.id);
   const bad = s.issues.some((i) => i.level === 'error');
   return (
     <li
       id={`row-${s.id}`}
-      className={`scroll-mt-24 border-b border-border last:border-b-0 ${bad ? 'bg-[var(--tone-red)]/5' : ''}`}
+      className={`scroll-mt-24 border-b border-border last:border-b-0 ${bad ? 'bg-[var(--tone-red)]/5' : ''} ${dragging ? 'opacity-40' : ''}`}
     >
       <div className="flex items-start gap-2 px-3 py-2.5">
+        {moveFrom && <MoveGrip id={s.id} name={s.name} from={moveFrom} />}
         <button
           type="button"
           onClick={() => expandable && setOpen(s.id, !open)}
@@ -607,6 +642,16 @@ function ArmyOptions({
   );
 }
 
+/** A force card while a unit is dragged: where it can go stands out, the rest fades. */
+const DROP_STYLE: Record<NonNullable<DropState> | 'none', string> = {
+  none: '',
+  source: '',
+  ok: 'ring-2 ring-accent/40',
+  over: 'ring-2 ring-accent shadow-lg',
+  blocked: 'opacity-50',
+  'over-blocked': 'opacity-50 ring-2 ring-[var(--tone-red)]',
+};
+
 function ForceCard({
   force,
   expanded,
@@ -619,6 +664,7 @@ function ForceCard({
   addAndOpen: AddAndOpen;
 }) {
   const { cat, ev, edit, preview, hasWarscroll, casterLevel } = useEditor();
+  const { dragging, dropState } = useMove();
   const [picking, setPicking] = useState(false);
   const node = ev.byId.get(force.id);
   const items: PickerItem[] = useMemo(() => {
@@ -658,7 +704,8 @@ function ForceCard({
   return (
     <section
       id={`row-${force.id}`}
-      className="scroll-mt-24 overflow-hidden rounded-xl border border-border bg-surface"
+      data-drop-force={force.id}
+      className={`scroll-mt-24 overflow-hidden rounded-xl border border-border bg-surface transition-[opacity,box-shadow] ${DROP_STYLE[dropState(force.id) ?? 'none']}`}
     >
       <div className="flex items-center gap-2 border-b border-border bg-surface-2 px-3 py-2">
         <h2 className="min-w-0 flex-1 font-display text-lg font-bold">
@@ -679,7 +726,14 @@ function ForceCard({
       <IssueLines issues={force.issues} />
       <ul>
         {force.selections.map((s) => (
-          <SelectionRow key={s.id} s={s} open={expanded.has(s.id)} setOpen={setOpen} />
+          <SelectionRow
+            key={s.id}
+            s={s}
+            open={expanded.has(s.id)}
+            setOpen={setOpen}
+            moveFrom={canAdd && s.isUnit ? force.id : undefined}
+            dragging={dragging === s.id}
+          />
         ))}
       </ul>
       {canAdd && (

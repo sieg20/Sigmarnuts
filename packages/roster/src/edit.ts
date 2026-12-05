@@ -3,6 +3,7 @@
  * normalised: required models/weapons/defaults are filled in and counts follow their limits.
  */
 import type { Catalog, DefNode } from './catalog.ts';
+import { choices } from './check.ts';
 import { Evaluator, type ForceNode, type SelNode } from './engine.ts';
 import { newId, type Force, type Roster, type Selection } from './model.ts';
 
@@ -152,6 +153,39 @@ export function moveSelection(
   const list = to.node.selections;
   list.splice(index ?? list.length, 0, hit.node);
   return normalize(cat, r);
+}
+
+export interface MoveTarget {
+  forceId: string;
+  /** Why the unit can't go there right now (the regiment is full, the leader doesn't allow it). */
+  blocked?: string;
+}
+
+/**
+ * Where a unit in a force could be moved: every other force whose "what can I add" offers the
+ * same entry. It's judged as if the unit had already left its force, so its own count doesn't
+ * block it (a unique hero, a "1 per army" unit). Forces that don't offer the entry at all (a
+ * Regiment of Renown, the army's top force) aren't listed.
+ */
+export function moveTargets(cat: Catalog, roster: Roster, id: string): MoveTarget[] {
+  const r = structuredClone(roster);
+  const hit = find(r, id);
+  if (!hit || hit.kind !== 'selection' || !('forces' in hit.parent)) return [];
+  const from = hit.parent;
+  from.selections.splice(from.selections.indexOf(hit.node), 1);
+  const ev = new Evaluator(cat, r);
+  const out: MoveTarget[] = [];
+  const visit = (list: ForceNode[]) => {
+    for (const f of list) {
+      if (f.id !== from.id && !f.state.hidden) {
+        const c = choices(ev, f.id).find((x) => x.entryId === hit.node.entryId);
+        if (c) out.push({ forceId: f.id, blocked: c.blocked });
+      }
+      visit(f.forces);
+    }
+  };
+  visit(ev.root.forces);
+  return out;
 }
 
 export function rename(roster: Roster, name: string): Roster {

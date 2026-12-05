@@ -243,3 +243,19 @@ buttons. It's the same set the checker reports, so legal lists never show one.
 `fetchJson` retries a 5xx twice (300 ms, 600 ms). Only `npm run dev` produces them (the first
 request to a `/data/*` route while it compiles), but a list failing to open until a reload
 looked like a real bug. 4xx and network errors still fail at once.
+
+## 2026-12-05: Moving units between regiments: pointer events, engine-checked targets
+
+Units are dragged by a grip with pointer events (pointer capture, `elementFromPoint` to find
+the card under the finger), not the HTML5 drag-and-drop API, which doesn't fire for touch in
+mobile browsers. The same grip opens a "Move to…" list on click, tap or Enter, so moving works
+from the keyboard too. No drag library: the drop targets are whole force cards, there is no
+reordering within a force (the first hero in a regiment is its leader, so order matters and a
+drag could quietly change the leader).
+
+Where a unit may go comes from `moveTargets` in `@aos/roster`: the forces whose `choices()`
+offer the same entry, judged on a copy of the roster without the unit, so its own count
+doesn't block it (a unique hero, a "1 per army" unit, the General). Forces that don't offer
+the entry at all are shown as not allowed, with a reason worked out in the UI (no leader yet,
+or this leader can't take it). Moving a leader out of its regiment is allowed; the problems it
+leaves behind show as usual and Undo puts it back.

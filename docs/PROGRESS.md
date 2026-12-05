@@ -2,14 +2,15 @@
 
 The live handoff document. **Update it at the end of every session.**
 
-## Current status (2026-12-04)
+## Current status (2026-12-05)
 
 **Phase 0 is complete. Phase 1 (rules browser) is usable (1 item left: offline download). Phase 2 (list
 builder) is usable: the legality engine (`packages/roster`), its browser data, the builder
-screens (`/lists`) and import/export (app-format text both ways, share links, backups, print)
-work; drag-and-drop and folders/tags are left.** Everything is committed and pushed;
-the 2026-12-04 fixes from building lists for more armies (session log) are `a72b557`. Its CI /
-GitHub Pages run wasn't checked (`3a02cf9`, the one before, passed). Nothing is half-finished.
+screens (`/lists`), import/export (app-format text both ways, share links, backups, print) and
+moving units between regiments (drag or "Move to…") work; folders/tags are left.**
+Drag-and-drop (2026-12-05, session log) is committed but not pushed. The 2026-12-04 fixes are `a72b557`;
+its CI / GitHub Pages run wasn't checked (`3a02cf9`, the one before, passed). Nothing is
+half-finished.
 
 ### Try it
 
@@ -56,7 +57,7 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
 - **List builder engine** (`packages/roster`): builds and checks rosters from the
   BattleScribe data generically (see "Phase 2 engine" below).
 - **List builder screens** (see "Phase 2 builder UI" below): My lists, New list, list editor.
-- 86 tests pass, typecheck is clean (packages + web), Prettier is clean, production build passes
+- 87 tests pass, typecheck is clean (packages + web), Prettier is clean, production build passes
   (3,410 pages, including the `/data/*` JSON files).
 - Checked in the browser pane: home, Stormcast faction page, Gardus and Vanguard-Raptors
   warscrolls, tooltips (hover + tap), search, light theme at phone width, rules, RoR, manifestation.
@@ -148,6 +149,14 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
   Auxiliary / Regiment of Renown; problems panel that jumps to the row), `Options` (choices per
   unit and per model, grouped; pick-one groups are radios that swap; counters only where the
   data allows several), `Picker` (searchable grouped dialog), `WarscrollPreview` (side sheet).
+- Moving units (`components/builder/Move.tsx`): each unit in a Regiment or Auxiliary card has a
+  grip. Drag it (pointer events: mouse, pen, touch) onto another card, or click / tap / Enter it
+  for a "Move to…" list. While dragging, cards the unit can go to get an outline, the others
+  fade, and a label at the pointer says where it would go or why not ("Regiment is full (4
+  units)", "Its leader can't take this unit", "Choose its leader first"). Escape cancels; the
+  page scrolls near the top/bottom edge. Targets come from the engine's `moveTargets`; the move
+  is `moveSelection` (one undo step), then the row is scrolled to and flashed. Units of a
+  Regiment of Renown don't move.
 - Editing: every change is one undo step (Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y), autosaved 300 ms
   later. New units open their options. Hidden from the Army card: upstream "Reference" entries
   (battle trait printouts) and display-only "Configuration" toggles; "Allow Legends" is a
@@ -162,8 +171,9 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
    (Auxiliary units, Regiments of Renown and weapon options weren't in the sample we had; the
    importer is lenient, but our export of those sections is a guess); New Recruit's own text
    formats aren't parsed specially (simple ones may work by name).
-2. Builder polish: drag-and-drop units between regiments (`moveSelection` exists), folders/tags
-   on My lists, change the battle pack of an existing list. Option details could also cover
+2. Builder polish: folders/tags on My lists, change the battle pack of an existing list.
+   Drag-and-drop with a real finger on a phone wasn't tried (the pane only sends mouse events;
+   the code path is the same pointer events). Option details could also cover
    Slaves to Darkness marks/wargear and weapon loadouts (today: the unit's warscroll preview).
 3. More armies by hand: done for Big Waaagh!, Beasts of Chaos, Bonesplitterz, Throngankor
    Alliance (2026-12-04). Worth trying next: Slaves to Darkness (marks, wargear), Soulblight
@@ -220,6 +230,20 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
   during research (stored only in that browser's local storage). Harmless; delete it if you like.
 
 ## Session log
+
+### 2026-12-05: Session 4 (drag-and-drop between regiments)
+
+- Engine: `moveTargets(cat, roster, id)` in `edit.ts`: the forces a unit could move to, with
+  the reason when blocked, judged as if the unit had already left (DECISIONS.md).
+- Web: `Move.tsx` (`MoveProvider`, `MoveGrip`, `useMove`); `ListEditor` wraps the force cards,
+  marks them `data-drop-force`, shows grips on unit rows, styles cards while dragging.
+- Tests: 87 (move targets: leader-disallowed, leaderless and full regiments left out or
+  blocked, Auxiliary allowed, a hero can lead an empty regiment; the move itself).
+- Checked in the app (dev server, imported Stormcast list): dragged Vindictors into Auxiliary
+  Units (points per card update, row flashes); a drop on a full regiment does nothing; card
+  outlines and the pointer label mid-drag; Escape cancels; Ctrl+Z undoes; the "Move to…" list
+  at 375 px with reasons, tapping a target moves the unit; no horizontal overflow.
+- The test list "Drag Test" is saved in the browser pane's IndexedDB for localhost:3000.
 
 ### 2026-11-30: Session 1 (research + Phase 0)
 
