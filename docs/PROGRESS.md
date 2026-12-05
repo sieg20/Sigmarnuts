@@ -8,9 +8,9 @@ The live handoff document. **Update it at the end of every session.**
 builder) is usable: the legality engine (`packages/roster`), its browser data, the builder
 screens (`/lists`), import/export (app-format text both ways, share links, backups, print) and
 moving units between regiments (drag or "Move to…") work; folders/tags are left.**
-Drag-and-drop (2026-12-05, session log) is committed but not pushed. The 2026-12-04 fixes are `a72b557`;
-its CI / GitHub Pages run wasn't checked (`3a02cf9`, the one before, passed). Nothing is
-half-finished.
+Everything is committed and pushed; drag-and-drop (2026-12-05, session log) is `62653ba`. CI /
+GitHub Pages runs since `3a02cf9` (passed) weren't checked (no `gh` CLI on this machine).
+Nothing is half-finished.
 
 ### Try it
 
