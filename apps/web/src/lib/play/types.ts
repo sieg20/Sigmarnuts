@@ -47,10 +47,14 @@ export interface ListSnapshot {
   /** Regiments of Renown (force entry ids). */
   renown: string[];
   units: SnapshotUnit[];
+  /** The list's share code (`share.ts`), so it can be shown as a link or QR code mid-game. */
+  shareCode?: string;
 }
 
 export interface GameSetup {
   list: ListSnapshot;
+  /** The opponent's list, if they shared it: read-only, for reference. */
+  opponentList?: ListSnapshot;
   opponentName: string;
   /** The opponent has more auxiliary units: 1 extra command point each battle round. */
   extraCp: boolean;

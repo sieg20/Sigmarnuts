@@ -4,6 +4,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { encode as encodeQr } from 'uqr';
 import { describe, expect, it } from 'vitest';
 import type { RosterIndex } from '@aos/aos-data/schema';
 import { Dataset, hydrateFile, type Catalogue, type GameSystem } from '@aos/bsdata';
@@ -19,7 +20,7 @@ import {
 import { buildRoster, parseList, resolveArmy, splitCount } from '../src/lib/builder/import';
 import { listToText } from '../src/lib/builder/text';
 import { planRestore, readBackup, toBackup } from '../src/lib/builder/backup';
-import { decodeRoster, encodeRoster } from '../src/lib/builder/share';
+import { codeFromLink, decodeRoster, encodeRoster } from '../src/lib/builder/share';
 import type { BuilderArmy, SavedList } from '../src/lib/builder/types';
 import { buildView } from '../src/lib/builder/view';
 
@@ -313,6 +314,23 @@ describe.skipIf(!hasData)('list text import (generated bundles)', () => {
     const code = await encodeRoster(roster);
     expect(code.length).toBeLessThan(1500);
     expect((await decodeRoster(code)).forces[0]!.forces).toHaveLength(4);
+    // Its QR code stays small enough to scan off a phone screen (version 25 is 117 modules).
+    const qr = encodeQr(`https://sieg20.github.io/Sigmarnuts/lists/import#${code}`, { ecc: 'L' });
+    expect(qr.version).toBeLessThanOrEqual(25);
+  });
+});
+
+describe('pasted share links', () => {
+  const code = '1.' + 'aB3_-x'.repeat(5);
+  it('finds the code in a link, from any copy of the app', () => {
+    expect(codeFromLink(`https://sieg20.github.io/Sigmarnuts/lists/import#${code}`)).toBe(code);
+    expect(codeFromLink(`  http://localhost:3000/lists/import#${code}\n`)).toBe(code);
+    expect(codeFromLink(code)).toBe(code);
+  });
+  it("doesn't take a list written as text for a link", () => {
+    expect(codeFromLink('My list 2000/2000 pts\n\nSkaven')).toBeNull();
+    expect(codeFromLink('Skaven')).toBeNull();
+    expect(codeFromLink('')).toBeNull();
   });
 });
 

@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Badge } from '@/components/Badge';
+import { ShareSheet } from '@/components/ShareSheet';
 import { loadCatalog } from '@/lib/builder/catalog';
 import { loadDetailIndex, loadUnitIndex, type DetailIndex } from '@/lib/builder/details';
 import { useHistory } from '@/lib/builder/history';
@@ -270,7 +271,8 @@ function Header({
 }) {
   const { edit } = useEditor();
   const [name, setName] = useState(roster.name);
-  const [copied, setCopied] = useState<'text' | 'link' | null>(null);
+  const [copied, setCopied] = useState<'text' | null>(null);
+  const [sharing, setSharing] = useState<string | null | false>(false);
   useEffect(() => setName(roster.name), [roster.name]);
 
   const commitName = () => {
@@ -284,14 +286,14 @@ function Header({
   const pct = limit > 0 ? Math.min(100, (view.points / limit) * 100) : 0;
 
   /** Copy text, flagging which button did it; falls back to a prompt to copy by hand. */
-  const copy = async (what: 'text' | 'link', make: () => string | Promise<string>) => {
+  const copy = async (what: 'text', make: () => string | Promise<string>) => {
     const text = await make();
     try {
       await navigator.clipboard.writeText(text);
       setCopied(what);
       setTimeout(() => setCopied(null), 1500);
     } catch {
-      window.prompt(what === 'link' ? 'Copy the link:' : 'Copy your list:', text);
+      window.prompt('Copy your list:', text);
     }
   };
 
@@ -363,11 +365,20 @@ function Header({
           <button
             type="button"
             className={btn}
-            title="A link that opens this list in Realmforge"
-            onClick={() => copy('link', () => shareLink(roster))}
+            title="A QR code and link that open this list in the app on another phone"
+            onClick={() => {
+              setSharing(null);
+              shareLink(roster).then(setSharing, () => setSharing(false));
+            }}
           >
-            {copied === 'link' ? 'Link copied' : 'Share link'}
+            Share
           </button>
+          <ShareSheet
+            open={sharing !== false}
+            onClose={() => setSharing(false)}
+            title={`Share “${roster.name}”`}
+            link={sharing || null}
+          />
           <Link href={`/lists/print?id=${roster.id}`} className={btn}>
             Print
           </Link>

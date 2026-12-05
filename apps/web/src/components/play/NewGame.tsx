@@ -1,19 +1,22 @@
 'use client';
 
-import { evaluate, newId } from '@aos/roster';
+import { newId } from '@aos/roster';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { loadCatalog } from '@/lib/builder/catalog';
-import { loadUnitIndex } from '@/lib/builder/details';
-import { armyOf, battlePackOf } from '@/lib/builder/saved';
+import { ShareSheet } from '@/components/ShareSheet';
+import { shareLink } from '@/lib/builder/share';
 import { listAll } from '@/lib/builder/store';
 import type { BuilderContext, SavedList } from '@/lib/builder/types';
-import { snapshotList } from '@/lib/play/snapshot';
+import { snapshotCode, snapshotRoster } from '@/lib/play/lists';
 import { putGame } from '@/lib/play/store';
-import type { SavedGame } from '@/lib/play/types';
+import type { ListSnapshot, SavedGame } from '@/lib/play/types';
+import { OpponentList } from './OpponentList';
 
-/** `/play/new`: pick a list and start a game with it. */
+/**
+ * `/play/new`: pick a list and start a game with it. `#opponent=<share code>` fills in the
+ * opponent's list (the import page sends a scanned link here).
+ */
 export function NewGame({ ctx }: { ctx: BuilderContext }) {
   const router = useRouter();
   const preselected = useSearchParams().get('list');
@@ -21,6 +24,9 @@ export function NewGame({ ctx }: { ctx: BuilderContext }) {
   const [listId, setListId] = useState<string | null>(preselected);
   const [opponent, setOpponent] = useState('');
   const [extraCp, setExtraCp] = useState(false);
+  const [opponentList, setOpponentList] = useState<ListSnapshot | null>(null);
+  const [opening, setOpening] = useState(false);
+  const [sharing, setSharing] = useState<string | null | false>(false);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,32 +39,45 @@ export function NewGame({ ctx }: { ctx: BuilderContext }) {
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, []);
 
+  // An opponent's list sent here from a share link.
+  useEffect(() => {
+    const code = /^#opponent=(.+)$/.exec(location.hash)?.[1];
+    if (!code) return;
+    history.replaceState(null, '', location.pathname + location.search);
+    setOpening(true);
+    snapshotCode(ctx, code)
+      .then(setOpponentList)
+      .catch((e) =>
+        setError(`Couldn't open the opponent's list: ${e instanceof Error ? e.message : e}`),
+      )
+      .finally(() => setOpening(false));
+  }, [ctx]);
+
+  const showMine = () => {
+    const saved = lists?.find((l) => l.id === listId);
+    if (!saved) return;
+    setSharing(null);
+    shareLink(saved.roster).then(setSharing, () => setSharing(false));
+  };
+
   async function start() {
     const saved = lists?.find((l) => l.id === listId);
     if (!saved) return;
     setStarting(true);
     setError(null);
     try {
-      const army = armyOf(ctx, saved.roster);
-      if (!army) throw new Error("This list's army isn't in this version of the app.");
-      const [cat, units] = await Promise.all([
-        loadCatalog(ctx, army.id),
-        loadUnitIndex(ctx.dataVersion),
-      ]);
-      const list = snapshotList(
-        saved,
-        evaluate(cat, saved.roster),
-        ctx.index,
-        army,
-        units,
-        battlePackOf(ctx, saved.roster)?.name ?? '',
-      );
+      const list = await snapshotRoster(ctx, saved.roster);
       const now = Date.now();
       const game: SavedGame = {
         id: newId(),
         createdAt: now,
         updatedAt: now,
-        setup: { list, opponentName: opponent.trim(), extraCp },
+        setup: {
+          list,
+          ...(opponentList && { opponentList }),
+          opponentName: opponent.trim(),
+          extraCp,
+        },
         events: [],
       };
       await putGame(game);
@@ -139,6 +158,31 @@ export function NewGame({ ctx }: { ctx: BuilderContext }) {
             className="mt-1 w-full rounded-md border border-border bg-surface px-3 py-2"
           />
         </label>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold">
+              Their list <span className="font-normal text-muted">(optional)</span>
+            </span>
+            {listId && (
+              <button
+                type="button"
+                onClick={showMine}
+                className="rounded-md border border-border bg-surface px-3 py-1.5 text-sm hover:bg-surface-2"
+              >
+                Show my list to them
+              </button>
+            )}
+          </div>
+          <p className="text-sm text-muted">
+            Swap lists: show them your code, scan theirs. Their army is then there to look at during
+            the game.
+          </p>
+          {opening ? (
+            <p className="text-sm text-muted">Opening their list…</p>
+          ) : (
+            <OpponentList ctx={ctx} value={opponentList} onChange={setOpponentList} />
+          )}
+        </div>
         <label className="flex items-start gap-2 text-sm">
           <input
             type="checkbox"
@@ -159,11 +203,17 @@ export function NewGame({ ctx }: { ctx: BuilderContext }) {
       <button
         type="button"
         onClick={start}
-        disabled={!listId || starting}
+        disabled={!listId || starting || opening}
         className="w-full rounded-md bg-accent px-4 py-3 font-semibold text-accent-contrast disabled:opacity-50"
       >
         {starting ? 'Starting…' : 'Start game'}
       </button>
+      <ShareSheet
+        open={sharing !== false}
+        onClose={() => setSharing(false)}
+        title="My list"
+        link={sharing || null}
+      />
     </div>
   );
 }

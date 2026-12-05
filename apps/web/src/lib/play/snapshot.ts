@@ -24,7 +24,7 @@ function picksUnder(n: SelNode, out: PickIds[] = []): PickIds[] {
 }
 
 export function snapshotList(
-  saved: SavedList,
+  saved: Pick<SavedList, 'id' | 'roster'>,
   evaluation: Evaluation,
   index: RosterIndex,
   army: BuilderArmy,

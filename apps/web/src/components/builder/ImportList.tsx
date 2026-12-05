@@ -12,6 +12,11 @@ import { putList } from '@/lib/builder/store';
 import { listToText } from '@/lib/builder/text';
 import type { BuilderContext } from '@/lib/builder/types';
 import { buildView } from '@/lib/builder/view';
+import { withBase } from '@/lib/base-path';
+import { replay } from '@/lib/play/game';
+import { snapshotRoster } from '@/lib/play/lists';
+import { allGames, putGame } from '@/lib/play/store';
+import type { SavedGame } from '@/lib/play/types';
 
 const GRAND_ALLIANCES = ['Order', 'Chaos', 'Death', 'Destruction'] as const;
 
@@ -40,6 +45,13 @@ function SharedList({ ctx, code }: { ctx: BuilderContext; code: string }) {
     | { status: 'ok'; roster: Roster; text: string; points: number; errors: number }
   >({ status: 'loading' });
   const [busy, setBusy] = useState(false);
+  const [games, setGames] = useState<SavedGame[]>([]);
+
+  useEffect(() => {
+    allGames()
+      .then((all) => setGames(all.filter((g) => !replay(g.setup, g.events).over)))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -90,20 +102,55 @@ function SharedList({ ctx, code }: { ctx: BuilderContext; code: string }) {
     router.push(`/lists/edit?id=${state.roster.id}`);
   };
 
+  /** Make it the opponent's list in a game in progress (a copy: nothing goes in My lists). */
+  const addToGame = async (game: SavedGame) => {
+    setBusy(true);
+    try {
+      const opponentList = await snapshotRoster(ctx, state.roster);
+      await putGame({ ...game, setup: { ...game.setup, opponentList }, updatedAt: Date.now() });
+      router.push(`/play/game?id=${game.id}`);
+    } catch {
+      setBusy(false);
+    }
+  };
+  const secondary =
+    'rounded-md border border-border bg-surface px-3 py-2 text-sm font-semibold hover:bg-surface-2 disabled:opacity-50';
+
   return (
     <div className="space-y-4">
       <p className="text-muted">
-        Someone shared this list with you. Save it to edit it; it&apos;s kept on this device.
+        Someone shared this list with you. Playing against it? Use it as your opponent&apos;s list
+        (it stays with that game). Or save it to your lists to edit it.
       </p>
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className={primary} disabled={busy} onClick={save}>
-          Save to my lists
-        </button>
-        <span className="text-sm text-muted">
-          {state.points} pts ·{' '}
-          {state.errors ? `${state.errors} problem${state.errors === 1 ? '' : 's'}` : 'legal'}
-        </span>
-      </div>
+      <p className="text-sm text-muted">
+        {state.points} pts ·{' '}
+        {state.errors ? `${state.errors} problem${state.errors === 1 ? '' : 's'}` : 'legal'}
+      </p>
+      <section className="space-y-2 rounded-xl border border-border bg-surface p-3">
+        <h2 className="font-semibold">Use as my opponent&apos;s list</h2>
+        <div className="flex flex-wrap gap-2">
+          {/* A full page load, so the new game page reads the #fragment when it starts. */}
+          <a href={withBase(`/play/new#opponent=${code}`)} className={primary}>
+            In a new game
+          </a>
+          {games.map((g) => (
+            <button
+              key={g.id}
+              type="button"
+              className={secondary}
+              disabled={busy}
+              onClick={() => addToGame(g)}
+            >
+              In my game with {g.setup.list.name}
+              {g.setup.opponentName ? ` vs ${g.setup.opponentName}` : ''}
+              {g.setup.opponentList ? ' (replaces their list)' : ''}
+            </button>
+          ))}
+        </div>
+      </section>
+      <button type="button" className={secondary} disabled={busy} onClick={save}>
+        Save to my lists
+      </button>
       <pre className="overflow-x-auto whitespace-pre-wrap rounded-xl border border-border bg-surface p-4 text-sm">
         {state.text}
       </pre>

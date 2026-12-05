@@ -78,8 +78,11 @@ Design and decisions: `docs/PLAY.md`. One phone per player; the opponent's list 
       manual VP and battle tactics, destroyed units, undo, saved games, keep-awake, offline
 - [x] Fury and rage dice (GHB 2026-27 season rules): rules page, fury/rage tracking, rage costs
       on faction abilities, Activate Place of Power (Ignite Fury)
-- [ ] Slice 2: opponent's list (their reactions in your turn, their abilities in theirs),
-      score both sides
+- [x] Slice 2a: swap lists. Share sheet with a QR code and the phone's share menu; the
+      opponent's list kept in the game (from a scanned or pasted link, pasted text or one of your
+      lists), at New game or mid-game
+- [ ] Slice 2b: opponent's list in play (an Opponent tab with their warscrolls and army rules,
+      their reactions in your turn, their abilities in theirs), score both sides
 - [ ] Slice 3: wound tracking, ritual points, manifestations, per-ability phase override,
       faction trackers
 - [ ] Slice 4: battleplans written in our own words (objectives, scoring), deployment overview

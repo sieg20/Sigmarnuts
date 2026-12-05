@@ -6,7 +6,10 @@ import { useSearchParams } from 'next/navigation';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AbilityCard } from '@/components/AbilityCard';
 import { WarscrollBody, WarscrollSheet } from '@/components/builder/WarscrollPreview';
+import { ShareSheet } from '@/components/ShareSheet';
 import { loadArmy, loadCore } from '@/lib/builder/details';
+import { linkFor, shareLink } from '@/lib/builder/share';
+import { getList } from '@/lib/builder/store';
 import type { BuilderContext } from '@/lib/builder/types';
 import { PHASE_LABEL } from '@/lib/format';
 import {
@@ -33,7 +36,15 @@ import {
 } from '@/lib/play/game';
 import { armySlugsFor } from '@/lib/play/snapshot';
 import { getGame, putGame } from '@/lib/play/store';
-import type { GameEvent, GameSetup, NewEvent, SavedGame, Side } from '@/lib/play/types';
+import type {
+  GameEvent,
+  GameSetup,
+  ListSnapshot,
+  NewEvent,
+  SavedGame,
+  Side,
+} from '@/lib/play/types';
+import { ListSummary, OpponentList } from './OpponentList';
 import { RoundDialog, ScorePanel } from './Score';
 
 /** Loads the game and its army data, then shows it. */
@@ -72,7 +83,7 @@ export function GameScreen({ ctx }: { ctx: BuilderContext }) {
       </p>
     );
   if (!loaded) return <p className="text-muted">Loading game…</p>;
-  return <Game key={loaded.game.id} saved={loaded.game} index={loaded.index} />;
+  return <Game key={loaded.game.id} ctx={ctx} saved={loaded.game} index={loaded.index} />;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -124,8 +135,9 @@ function useWakeLock() {
   }, []);
 }
 
-function Game({ saved, index }: { saved: SavedGame; index: PlayIndex }) {
-  const setup = saved.setup;
+function Game({ ctx, saved, index }: { ctx: BuilderContext; saved: SavedGame; index: PlayIndex }) {
+  // The setup only changes when the opponent's list is added, changed or removed.
+  const [setup, setSetup] = useState<GameSetup>(saved.setup);
   const [events, setEvents] = useState<GameEvent[]>(saved.events);
   const [redo, setRedo] = useState<GameEvent[]>([]);
   const state = useMemo(() => replay(setup, events), [setup, events]);
@@ -153,10 +165,10 @@ function Game({ saved, index }: { saved: SavedGame; index: PlayIndex }) {
       first.current = false;
       return;
     }
-    putGame({ ...saved, events, updatedAt: Date.now() })
+    putGame({ ...saved, setup, events, updatedAt: Date.now() })
       .then(() => setSaveError(false))
       .catch(() => setSaveError(true));
-  }, [events, saved]);
+  }, [events, setup, saved]);
 
   const dispatch = useCallback((e: NewEvent) => {
     setEvents((list) => [...list, { ...e, at: Date.now() } as GameEvent]);
@@ -351,15 +363,27 @@ function Game({ saved, index }: { saved: SavedGame; index: PlayIndex }) {
           />
         )}
         {tab === 'units' && (
-          <Units
-            index={index}
-            state={state}
-            dispatch={dispatch}
-            showCore={showCore}
-            setShowCore={toggleCore}
-            unusable={unusable}
-            onView={setViewing}
-          />
+          <>
+            <Units
+              index={index}
+              state={state}
+              dispatch={dispatch}
+              showCore={showCore}
+              setShowCore={toggleCore}
+              unusable={unusable}
+              onView={setViewing}
+            />
+            <SwapLists
+              ctx={ctx}
+              setup={setup}
+              setOpponentList={(opponentList) =>
+                setSetup(({ opponentList: _, ...rest }) => ({
+                  ...rest,
+                  ...(opponentList && { opponentList }),
+                }))
+              }
+            />
+          </>
         )}
         {tab === 'score' && (
           <>
@@ -1059,6 +1083,62 @@ function Units({
         </p>
       )}
     </div>
+  );
+}
+
+/** Show your list as a QR code; add, change or remove the opponent's. */
+function SwapLists({
+  ctx,
+  setup,
+  setOpponentList,
+}: {
+  ctx: BuilderContext;
+  setup: GameSetup;
+  setOpponentList: (list: ListSnapshot | null) => void;
+}) {
+  const [sharing, setSharing] = useState<string | null | false>(false);
+  const [noLink, setNoLink] = useState(false);
+  const showMine = async () => {
+    setSharing(null);
+    // Games started before share codes were kept: share the saved list, if it's still there.
+    const code = setup.list.shareCode;
+    const saved = code ? null : await getList(setup.list.listId).catch(() => undefined);
+    if (code) setSharing(linkFor(code));
+    else if (saved) setSharing(await shareLink(saved.roster));
+    else {
+      setSharing(false);
+      setNoLink(true);
+    }
+  };
+  return (
+    <section className="space-y-3 rounded-xl border border-border bg-surface p-3">
+      <h2 className="font-display text-lg font-bold">Swap lists</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <ListSummary list={setup.list} />
+        <button
+          type="button"
+          onClick={showMine}
+          className="shrink-0 rounded-md border border-border bg-surface px-3 py-2 text-sm hover:bg-surface-2"
+        >
+          Show my list
+        </button>
+      </div>
+      {noLink && (
+        <p className="text-sm text-muted">
+          This list is no longer in My lists, so there&apos;s no link to show.
+        </p>
+      )}
+      <div className="space-y-2">
+        <h3 className="font-semibold">{setup.opponentName || 'Opponent'}&apos;s list</h3>
+        <OpponentList ctx={ctx} value={setup.opponentList ?? null} onChange={setOpponentList} />
+      </div>
+      <ShareSheet
+        open={sharing !== false}
+        onClose={() => setSharing(false)}
+        title="My list"
+        link={sharing || null}
+      />
+    </section>
   );
 }
 

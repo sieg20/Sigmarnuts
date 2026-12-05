@@ -6,6 +6,13 @@ import { replay, roundLabel, total } from '@/lib/play/game';
 import { allGames, deleteGame } from '@/lib/play/store';
 import type { SavedGame } from '@/lib/play/types';
 
+/** " vs Sam (Skaven)", " vs Skaven", " vs Sam" or nothing. */
+function vs({ setup }: SavedGame) {
+  const army = setup.opponentList?.armyName;
+  if (setup.opponentName) return ` vs ${setup.opponentName}${army ? ` (${army})` : ''}`;
+  return army ? ` vs ${army}` : '';
+}
+
 /** `/play`: games on this device, in progress first. */
 export function PlayHome() {
   const [games, setGames] = useState<SavedGame[] | null>(null);
@@ -53,7 +60,7 @@ export function PlayHome() {
                 <div className="truncate font-display text-lg font-bold">{g.setup.list.name}</div>
                 <div className="text-sm text-muted">
                   {g.setup.list.armyName}
-                  {g.setup.opponentName ? ` vs ${g.setup.opponentName}` : ''}
+                  {vs(g)}
                 </div>
               </div>
               <div className="shrink-0 text-right font-display text-xl font-bold tabular-nums">

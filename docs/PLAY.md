@@ -94,6 +94,15 @@ It's a phase filter, not a game: it doesn't know the round, whose turn it is, CP
    destroyed units, undo, keep-awake, offline. Start a game from a list.
 2. **Opponent's list:** pick one of your lists, paste text or open a share link; their reactions
    in your turn and their phase abilities in theirs, read-only; score both sides.
+   - **2a, done (2026-12-05): swapping lists.** "Share" (list editor), "Show my list to them"
+     (New game) and "Show my list" (game, Units tab) open a sheet with a QR code of the share
+     link, the phone's share menu ("Send…", Web Share API) and Copy link. The other phone's
+     camera opens `/lists/import#<code>`, which offers "Use as my opponent's list": in a new game
+     (`/play/new#opponent=<code>`) or in a game in progress. New game and the game's "Swap lists"
+     box also take a pasted link or list text, or one of your lists. The opponent's list is a
+     `ListSnapshot` in `GameSetup.opponentList`, never added to My lists.
+   - **2b, next:** an Opponent tab (their units with warscrolls, battle traits, formation, lores,
+     enhancements, destroyed toggles); their abilities by phase read-only; score both sides.
 3. **More tracking:** wounds per unit/model, ritual points per Priest, manifestations summoned,
    per-ability "show in these phases" override, faction trackers one army at a time.
 4. **Battleplans:** current General's Handbook battleplans in our own words (objectives,

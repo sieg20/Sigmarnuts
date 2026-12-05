@@ -290,6 +290,23 @@ sync arrives. The list is copied into the game so editing it later doesn't chang
 - The Factions nav link is hidden on phones: the logo already links home, and the header needs
   the room for Play.
 
+## 2026-12-05: Swapping lists at the table: QR code of the share link, no server
+
+To get the opponent's list onto your phone, one player shows a QR code of the existing share
+link and the other scans it with the phone's own camera app. No in-app scanner: the
+BarcodeDetector API isn't in iOS Safari or desktop Chrome on Windows, and every phone camera
+already opens links. The QR is drawn by `uqr` (small, no dependencies) as an SVG path, black on
+white, error correction L to keep it small: the longest share links (~1,000 characters) are
+version 22 (109×109), checked to decode with jsQR. "Send…" (Web Share API) is shown where the
+browser has it, for sharing over a chat app instead.
+
+The opponent's list is kept in the game (`GameSetup.opponentList`, a snapshot like your own
+list), not saved to My lists: other people's armies would clutter it. A game also keeps its own
+list's share code (`ListSnapshot.shareCode`), so "Show my list" works mid-game even if the list
+was edited or deleted since. The opponent's list can be added, changed or removed mid-game
+(the setup was fixed before). A pasted list where no unit matches the army is refused
+rather than kept empty.
+
 ## 2026-12-05: Fury and rage dice: hand-written season rules, tracked in play mode
 
 The 2026-27 handbook's fury level / rage dice rules aren't in the upstream data, so they join the

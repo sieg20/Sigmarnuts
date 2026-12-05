@@ -94,7 +94,20 @@ export async function decodeRoster(code: string): Promise<Roster> {
   };
 }
 
+/** The link that opens a share code in this app (on this site). */
+export const linkFor = (code: string) => `${location.origin}${withBase('/lists/import')}#${code}`;
+
 /** A link that opens the list in this app (on this site). */
 export async function shareLink(r: Roster): Promise<string> {
-  return `${location.origin}${withBase('/lists/import')}#${await encodeRoster(r)}`;
+  return linkFor(await encodeRoster(r));
+}
+
+/**
+ * The share code in pasted text: a whole share link (from any copy of this app) or the bare code.
+ * Null when the text isn't one (then it's a list written out as text).
+ */
+export function codeFromLink(text: string): string | null {
+  const t = text.trim();
+  if (/\s/.test(t)) return null;
+  return /(?:^|#)(\d+\.[A-Za-z0-9_-]{8,})$/.exec(t)?.[1] ?? null;
 }

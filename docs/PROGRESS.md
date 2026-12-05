@@ -9,7 +9,8 @@ builder) is usable: the legality engine (`packages/roster`), its browser data, t
 screens (`/lists`), import/export (app-format text both ways, share links, backups, print) and
 moving units between regiments (drag or "Move to…") work; folders/tags are left.
 Phase 5 (play mode) slice 1 is built: `/play` (battle view + game tracker), see "Phase 5 play
-mode" below. The General's Handbook 2026-27 fury level / rage dice rules are on the rules page
+mode" below. Slice 2a (swapping lists: QR code, share menu, the opponent's list kept in a game)
+is built (session 9), uncommitted. The General's Handbook 2026-27 fury level / rage dice rules are on the rules page
 and tracked in play mode (session 7).**
 Drag-and-drop is committed and pushed (`62653ba`). Play mode slice 1 is committed and pushed
 (2026-12-05). Fury and rage dice (session 7) and Ignite Fury + reactions by phase (session 8) are committed and pushed. CI / GitHub Pages runs since `3a02cf9` (passed) weren't checked (no `gh` CLI on
@@ -73,6 +74,10 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
 ### Not done / not verified
 
 - Offline mode wasn't tested by actually going offline (service worker registers and activates).
+- Swapping lists (session 9): the QR code wasn't scanned with a real phone camera (a ~990
+  character link was drawn the same way and decoded with jsQR in Node); "Send…" doesn't show in
+  the browser pane (no Web Share API there); `npm run build` / the Pages export weren't run
+  (dev server, typecheck and tests only).
 - Builder: "Copy as text" and "Share link" were checked by stubbing the clipboard in the pane.
   Back up / Restore (file download, file picker) and the browser's print dialog weren't clicked;
   the backup logic has tests. Import was only checked against a list _written_ in the official
@@ -85,6 +90,22 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
   load (no failed requests). The builder was clicked through on a local copy of the export, not
   on the live site. (Locally, the browser pane sometimes refuses to register service workers on
   localhost; that's the pane, not the app.)
+
+### Phase 5 play mode, slice 2a: swapping lists (session 9)
+
+- `components/ShareSheet.tsx`: QR code (`uqr`, drawn as an SVG path), "Send…" (Web Share API,
+  only where the browser has it), Copy link; a warning on localhost (another phone can't open
+  it). Used by the list editor's **Share** button (was "Share link"), New game's "Show my list to
+  them" and the game's "Show my list".
+- `lib/play/lists.ts`: `snapshotRoster` (list -> game snapshot, with its share code),
+  `snapshotCode`, `snapshotText` (pasted text; refuses a list with no matching unit),
+  `readPasted` (link or text). `share.ts`: `linkFor`, `codeFromLink`.
+- `components/play/OpponentList.tsx`: the opponent's list picker (paste a link or text, or pick
+  one of your lists; shows it with Remove). On New game and in the game's Units tab ("Swap
+  lists" box). The game's setup is now state (`Game`), saved with the events.
+- Import page, share link: "Use as my opponent's list" -> "In a new game"
+  (`/play/new#opponent=<code>`, read and cleared on load) or "In my game with …" for each game
+  in progress; "Save to my lists" is now secondary. `/play` shows "vs Name (Army)".
 
 ### Phase 5 play mode (`apps/web`, slice 1)
 
@@ -224,8 +245,10 @@ Design: `docs/PLAY.md`. Everything is free; nothing is behind a paywall (user, 2
    reactions to Attack/Fight abilities (All-out Attack/Defence...) could also be offered then
    (not done: it would add them to every end of turn); the importer didn't match "Fellwater Troggoths (Scourge of Aqshy)" / "Sunsteala Wheelas
    (Scourge of Aqshy)" (check why); try a faction rage ability's buttons in the UI.
-1. **Play mode**: slice 2 (`docs/PLAY.md`):
-   the opponent's list (their reactions in your turn), scoring both sides. Small slice 1
+1. **Play mode**: slice 2b (`docs/PLAY.md`): an Opponent tab with their warscrolls and army
+   rules (the list is already in `GameSetup.opponentList`), their reactions in your turn and
+   abilities in theirs, scoring both sides. Slice 2a follow-ups: scan the QR code with a real
+   phone off the live site; maybe tick "more auxiliary units" from both lists automatically. Small slice 1
    follow-ups: try a list with tactic cards and a manifestation lore in the UI,
    try it on a real phone (Wake Lock, touch).
 2. Import/export follow-ups: check the text layout against a real export from the official app
@@ -291,6 +314,21 @@ Design: `docs/PLAY.md`. Everything is free; nothing is behind a paywall (user, 2
   during research (stored only in that browser's local storage). Harmless; delete them if you like.
 
 ## Session log
+
+### 2026-12-05: Session 9 (swapping lists: QR code, opponent's list in a game)
+
+- Pulled the laptop's commits (play mode, fury, drag-and-drop); `npm run data:build` was needed
+  before the tests (schema changes).
+- The user asked how to make sharing a list with the other player and seeing it in play mode
+  easier; agreed steps 1–2 (QR code + share menu; the opponent's list stored in the game).
+  Steps 3–4 (Opponent tab, their abilities by phase, scoring both sides) are slice 2b.
+- Built: share sheet with QR code (`uqr@0.1.3` dependency), opponent's list on New game, in
+  the game's Units tab and from a share link ("Use as my opponent's list"). See "Phase 5 play
+  mode, slice 2a" above and DECISIONS.
+- Tests: 106 pass (share-link parsing, QR size of a 2,000-point list), typecheck clean.
+  Checked in the browser pane (dev): Share sheet (desktop and 375px), pasted text as opponent's
+  list (with left-out units; refused when nothing matches), start a game with it, share link ->
+  "In a new game" and "In my game with …" (replaces), Remove mid-game survives a reload.
 
 ### 2026-12-05: Session 8 (Ignite Fury, reactions by phase)
 
