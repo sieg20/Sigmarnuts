@@ -371,6 +371,9 @@ function Header({
           <Link href={`/lists/print?id=${roster.id}`} className={btn}>
             Print
           </Link>
+          <Link href={`/play/new?list=${roster.id}`} className={btn}>
+            Play
+          </Link>
         </div>
       </div>
 

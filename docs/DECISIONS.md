@@ -259,3 +259,45 @@ doesn't block it (a unique hero, a "1 per army" unit, the General). Forces that 
 the entry at all are shown as not allowed, with a reason worked out in the UI (no leader yet,
 or this leader can't take it). Moving a leader out of its regiment is allowed; the problems it
 leaves behind show as usual and Undo puts it back.
+
+## 2026-12-05: Play mode: one phone per player, a game is an event log
+
+Planned with the user (details in `docs/PLAY.md`). Each player runs their own army on their own
+device; the opponent's list is optional. The first slice is a battle view plus a real game
+tracker (round, turn, phase, CP, VP, once-per limits), not a phase filter like sigdex's.
+Scoring starts as manual VP because the upstream data has no battleplans.
+
+A game is its setup plus an append-only list of events, and the state is a pure fold over them.
+That gives undo, a history to show after the game, and the unit two phones would exchange when
+sync arrives. The list is copied into the game so editing it later doesn't change a game.
+
+## 2026-12-05: Play mode slice 1: no paid features, limits derived, reactions by keyword
+
+- Nothing in play mode is behind a paywall (the user's instruction). Features sigdex charges
+  for (game tracking, limits) are free here.
+- Uses are stored as events with where they happened (round, turn, phase); "used" is derived
+  per limit (once per phase / turn / battle round / battle), so limits reset with no reset code
+  and undo can't leave them wrong. Commands are once per phase per army with their CP cost;
+  spells and prayers once per turn per army unless Unlimited (the 4th edition core rules).
+- CP: 4 a round, +1 for the underdog, +1 when the opponent has more auxiliary units; unused CP
+  are lost at the next round. The underdog is suggested from the score, but the player picks.
+- Reactions have no phase in the data; we guess it from the abilities their trigger names
+  (Fight -> combat, Charge -> charge, Shoot -> shooting, spell/prayer -> hero, move/run/retreat
+  -> movement) and whose turn from "opponent" / enemy-turn commands. Anything unmatched shows in
+  "Reactions & any time", so nothing is lost.
+- One IndexedDB database for the app (`lib/idb.ts`), version bumped to 2 to add `games`, so
+  lists and games share one opener and upgrades don't race.
+- The Factions nav link is hidden on phones: the logo already links home, and the header needs
+  the room for Play.
+
+## 2026-12-05: Play mode hides abilities no unit can use, from the Declare's keywords
+
+The user wants the phases as clean as possible. An ability is hidden when the first
+"friendly <keywords>" in its Declare (or Used By) names keywords that no unit still on the
+battlefield has: Unbind without a Wizard, Sacred Rites without a Priest, a Lethis prayer
+without a Lethis Priest. It errs on showing: "non-" keywords are ignored, a phrase made of a
+keyword we've never seen doesn't hide anything, keywords any ability in the army can give
+("has the **^^Pledged to Khorne^^** keyword") count for every unit, the army's own name counts
+as a keyword (Army of Renown warscrolls don't carry it), and Anvil of Apotheosis heroes and
+units with no warscroll count as having every keyword. An all-army test checks that, with every
+unit of an army in the list, fewer than 8 non-core abilities are still hidden.

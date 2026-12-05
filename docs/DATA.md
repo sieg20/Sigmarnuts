@@ -54,9 +54,14 @@ Movement, Control, Special, Rallying, Shooting...). Characteristics: `Timing`, `
 Timing strings follow a small grammar; see `packages/aos-data/src/timing.ts`:
 `[Once Per Battle|Battle Round|Turn|Phase [(Army)], ](Your|Enemy|Any) <Phase> Phase`,
 `Start/End of (Your|Enemy|Any) Turn`, `Deployment Phase`, `Start of (First) Battle Round`,
-`Reaction: <trigger>`. A few upstream entries have double spaces or omit `Reaction:`.
+`Reaction: <trigger>`. A few upstream entries have double spaces or omit `Reaction:` (some of
+those start "Opponent declared …"). Others seen: `End of (the final) Battle Round`,
+`Start of Battle`, and `CombatPhase` with no space. A timing of just `Passive` means always on.
 
 Text markup: `**bold**`, `^^keyword^^`, usually combined as `**^^Stormcast Eternals^^**`.
+One markup span can hold several keywords (`**^^Ossiarch Bonereapers Wizard^^**`), sometimes
+plural (`**^^Skyvessels^^**`). Army of Renown keywords aren't always on the warscrolls: the
+Lethis prayer lore needs a "Lethis Priest", but the Raven Priest of Morrda has no LETHIS keyword.
 
 ## Enhancements
 

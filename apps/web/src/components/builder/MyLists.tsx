@@ -201,6 +201,12 @@ function ListGrid({
               </div>
             </Link>
             <div className="flex justify-end gap-1 border-t border-border px-2 py-1.5 text-sm">
+              <Link
+                href={`/play/new?list=${l.id}`}
+                className="mr-auto rounded px-2 py-1 font-semibold text-link hover:bg-surface-2"
+              >
+                Play
+              </Link>
               <button
                 type="button"
                 onClick={() => duplicate(l)}

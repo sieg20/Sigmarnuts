@@ -71,11 +71,17 @@ Everything works on the device without an account until Phase 4.
 
 ## Phase 5: Battle companion
 
-- [ ] Turn/phase engine showing abilities usable now for both players, incl. opponent reactions
-- [ ] Wound tracking, once-per-battle tracking, command points, battleplan objectives
-- [ ] Free score tracker
-- [ ] Live games synced between two phones, chess clock, tablet layout, keep-awake
-- [ ] Game history and stats
+Design and decisions: `docs/PLAY.md`. One phone per player; the opponent's list is optional.
+
+- [x] Slice 1: battle view + game tracker. Abilities of your list by phase and by whose turn,
+      round / turn / phase stepper, once-per limits that reset themselves, command points,
+      manual VP and battle tactics, destroyed units, undo, saved games, keep-awake, offline
+- [ ] Slice 2: opponent's list (their reactions in your turn, their abilities in theirs),
+      score both sides
+- [ ] Slice 3: wound tracking, ritual points, manifestations, per-ability phase override,
+      faction trackers
+- [ ] Slice 4: battleplans written in our own words (objectives, scoring), deployment overview
+- [ ] Slice 5: live games synced between two phones, chess clock, game history and stats
 
 ## Phase 6: Collection and hobby
 

@@ -66,6 +66,9 @@ describe('parseTiming', () => {
     ['Start of First Battle Round', { phase: 'startOfBattleRound' }],
     ['Enemy Movement Phase', { phase: 'movement', player: 'enemy' }],
     ['Your Movement  Phase', { phase: 'movement', player: 'you' }],
+    ['Once Per Phase (Army), Your CombatPhase', { phase: 'combat', player: 'you' }],
+    ['Once Per Battle, Start of Battle', { phase: 'startOfBattleRound' }],
+    ['End of the First Battle Round', { phase: 'endOfTurn' }],
   ])('%s', (raw, expected) => {
     expect(parseTiming(raw)).toMatchObject({ raw, ...expected });
   });
@@ -81,5 +84,6 @@ describe('parseTiming', () => {
     expect(
       parseTiming('You declared a **^^Fight^^** ability for this unit').reaction,
     ).toBeDefined();
+    expect(parseTiming('Opponent declared a **^^Shoot^^** ability').reaction).toBeDefined();
   });
 });

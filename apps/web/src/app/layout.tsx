@@ -39,9 +39,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                 Realm<span className="text-accent">forge</span>
               </Link>
               <nav className="flex items-center gap-1 text-sm">
+                {/* The logo already links home: on phones this link makes room for Play. */}
                 <Link
                   href="/"
-                  className="rounded-md px-2 py-1.5 text-muted hover:bg-surface-2 hover:text-text sm:px-2.5"
+                  className="hidden rounded-md px-2 py-1.5 text-muted hover:bg-surface-2 hover:text-text sm:block sm:px-2.5"
                 >
                   Factions
                 </Link>
@@ -56,6 +57,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                   className="rounded-md px-2 py-1.5 text-muted hover:bg-surface-2 hover:text-text sm:px-2.5"
                 >
                   Lists
+                </Link>
+                <Link
+                  href="/play"
+                  className="rounded-md px-2 py-1.5 text-muted hover:bg-surface-2 hover:text-text sm:px-2.5"
+                >
+                  Play
                 </Link>
               </nav>
               <div className="ml-auto flex items-center gap-1">

@@ -7,7 +7,7 @@
  * to this file's folder.
  * Bump CACHE to drop old caches after incompatible changes.
  */
-const CACHE = 'realmforge-v4';
+const CACHE = 'realmforge-v5';
 const BASE = new URL('./', self.location).pathname.replace(/\/$/, '');
 const PRECACHE = [
   '/',
@@ -18,6 +18,9 @@ const PRECACHE = [
   '/lists/edit',
   '/lists/import',
   '/lists/print',
+  '/play',
+  '/play/new',
+  '/play/game',
   '/search-index.json',
   '/icon.svg',
 ].map((p) => BASE + p);
@@ -58,7 +61,7 @@ async function networkFirst(request) {
     if (response.ok) cache.put(request, response.clone());
     return response;
   } catch {
-    // The list editor is one page for every list (?id=...), so match it without the query.
+    // The list editor and game page are one page each (?id=...): match them without the query.
     return (
       (await cache.match(request)) ||
       (await cache.match(request, { ignoreSearch: true })) ||

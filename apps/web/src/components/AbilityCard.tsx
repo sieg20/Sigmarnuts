@@ -1,9 +1,22 @@
 import type { Ability } from '@aos/aos-data/schema';
+import type { ReactNode } from 'react';
 import { abilityHeader, abilityTone } from '@/lib/format';
 import { RichText } from './RichText';
 
 /** An ability as a warscroll-style card with a coloured timing band. */
-export function AbilityCard({ ability, note }: { ability: Ability; note?: string }) {
+export function AbilityCard({
+  ability,
+  note,
+  footer,
+  muted,
+}: {
+  ability: Ability;
+  note?: string;
+  /** Controls under the card (play mode's "Use" button). */
+  footer?: ReactNode;
+  /** Greyed out (used up). */
+  muted?: boolean;
+}) {
   const tone = abilityTone(ability);
   const header = abilityHeader(ability);
   const value =
@@ -12,7 +25,7 @@ export function AbilityCard({ ability, note }: { ability: Ability; note?: string
     (ability.cost && `${ability.cost} CP`);
   return (
     <article
-      className={`tone-${tone} overflow-hidden rounded-lg border border-border bg-surface text-sm leading-relaxed`}
+      className={`tone-${tone} overflow-hidden rounded-lg border border-border bg-surface text-sm leading-relaxed ${muted ? 'opacity-55' : ''}`}
     >
       <div className="flex items-center justify-between gap-2 bg-[var(--tone)] px-3 py-1.5 text-xs font-semibold text-white">
         <span>{header || ' '}</span>
@@ -52,6 +65,7 @@ export function AbilityCard({ ability, note }: { ability: Ability; note?: string
         )}
         {note && <p className="border-t border-border pt-1.5 text-xs text-muted">{note}</p>}
       </div>
+      {footer}
     </article>
   );
 }

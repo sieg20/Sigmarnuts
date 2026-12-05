@@ -7,10 +7,12 @@ The live handoff document. **Update it at the end of every session.**
 **Phase 0 is complete. Phase 1 (rules browser) is usable (1 item left: offline download). Phase 2 (list
 builder) is usable: the legality engine (`packages/roster`), its browser data, the builder
 screens (`/lists`), import/export (app-format text both ways, share links, backups, print) and
-moving units between regiments (drag or "Move to…") work; folders/tags are left.**
-Everything is committed and pushed; drag-and-drop (2026-12-05, session log) is `62653ba`. CI /
-GitHub Pages runs since `3a02cf9` (passed) weren't checked (no `gh` CLI on this machine).
-Nothing is half-finished.
+moving units between regiments (drag or "Move to…") work; folders/tags are left.
+Phase 5 (play mode) slice 1 is built: `/play` (battle view + game tracker), see "Phase 5 play
+mode" below.**
+Drag-and-drop is committed and pushed (`62653ba`). Play mode slice 1 is committed and pushed
+(2026-12-05). CI / GitHub Pages runs since `3a02cf9` (passed) weren't checked (no `gh` CLI on
+this machine). Nothing is half-finished.
 
 ### Try it
 
@@ -57,7 +59,8 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
 - **List builder engine** (`packages/roster`): builds and checks rosters from the
   BattleScribe data generically (see "Phase 2 engine" below).
 - **List builder screens** (see "Phase 2 builder UI" below): My lists, New list, list editor.
-- 87 tests pass, typecheck is clean (packages + web), Prettier is clean, production build passes
+- **Play mode** (`/play`): see "Phase 5 play mode" below.
+- 100 tests pass, typecheck is clean (packages + web), Prettier is clean, production build passes
   (3,410 pages, including the `/data/*` JSON files).
 - Checked in the browser pane: home, Stormcast faction page, Gardus and Vanguard-Raptors
   warscrolls, tooltips (hover + tap), search, light theme at phone width, rules, RoR, manifestation.
@@ -81,6 +84,52 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
   load (no failed requests). The builder was clicked through on a local copy of the export, not
   on the live site. (Locally, the browser pane sometimes refuses to register service workers on
   localhost; that's the pane, not the app.)
+
+### Phase 5 play mode (`apps/web`, slice 1)
+
+Design: `docs/PLAY.md`. Everything is free; nothing is behind a paywall (user, 2026-12-05).
+
+- Routes: `/play` (games on this device, in progress first, score, delete), `/play/new`
+  (pick a saved list, `?list=` preselects; opponent's name; "opponent has more auxiliary units"
+  = +1 CP a round), `/play/game?id=` (the game). "Play" links in the nav, on each My lists card
+  and in the list editor header.
+- `src/lib/play/`: `types.ts` (setup, events, saved game), `snapshot.ts` (the evaluated roster
+  copied into plain data when the game starts: units with force, General, picks; army picks;
+  Regiments of Renown), `abilities.ts` (`buildPlayIndex`: sections core / battle traits / each
+  army pick / RoR / each unit with its enhancements / summonable manifestations; each ability's
+  phase slots, player you/enemy/any, reaction, passive, limit, CP cost), `game.ts` (event fold
+  `replay`, `nextStep`, `roundCp`, `isUsed`), `store.ts` (IndexedDB `games`).
+- `src/lib/idb.ts`: one shared IndexedDB opener (`realmforge`, version 2, stores `lists` and
+  `games`); the builder store uses it too. Upgrading from version 1 keeps saved lists.
+- Game screen (`components/play/GameScreen.tsx`, `Score.tsx`): sticky status bar (round, whose
+  turn, CP −/+, phase strip; tap a phase to look ahead without using anything), tabs Now /
+  Reactions & any time / Passives / Units / Score, bottom bar (undo, redo, score, Next). Use
+  buttons record a use (and pay CP); once-per-phase/turn/round/battle limits come back by
+  themselves. Round start dialog: who goes first, underdog (suggested from the score), CP for the
+  round. End-of-turn phase shows the VP counters. Units tab: mark destroyed (hides its
+  abilities), manifestations on/off the battlefield, "show core rules" toggle. Undo/redo with
+  Ctrl+Z / Ctrl+Y; autosaved on every change; screen kept awake (Wake Lock) while the game is
+  open; `/play`, `/play/new`, `/play/game` are precached by the service worker (`realmforge-v5`).
+- Tests: `apps/web/test/play.test.ts` (snapshot of a Stormcast list, phase/player filtering,
+  reaction triggers, an all-army sweep that every ability lands somewhere, game state: stepping,
+  CP, limit resets, VP, end).
+- Checked in the browser pane (dev server, phone width 375 and desktop 1280): started a game
+  from the "Drag Test" Stormcast list against "Sam"; deployment abilities, round dialog (4 CP),
+  enemy hero phase (Rally, Magical Intervention, Unbind), Rally paid 1 CP, undo/redo restored
+  it, enemy movement/shooting/charge/combat/end reactions, your hero phase, look-ahead hides Use
+  buttons, mark destroyed hides the unit's abilities (and undo brings them back), VP 2 : 1 shows
+  on `/play` after reload. Not checked: battle tactic toggles in the UI (that list had no
+  tactic cards; covered by tests), manifestations toggle (no lore in that list), ending a game
+  in the UI (covered by tests), offline.
+- Abilities nobody can use are hidden: `friendlyNeeds` reads the keywords after the first
+  "friendly" in an ability's Declare (or Used By), e.g. Unbind needs a WIZARD, Banish a WIZARD
+  or PRIEST; `canUse` checks them against the warscroll keywords of the units still on the
+  battlefield (so they go when your last Wizard is marked destroyed). The Units tab lists what's
+  hidden. Checked on "Drag Test": Magical Intervention, Unbind, Banish, Sacred Rites hidden.
+- Known limits: reaction phases
+  come from keyword heuristics (`TRIGGERS` in `abilities.ts`); battle tactic VP are added by
+  hand; the opponent's abilities aren't there (slice 2); the Next.js dev badge covers the undo
+  button in dev only.
 
 ### Phase 2 engine (`packages/roster`)
 
@@ -167,6 +216,10 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
 
 ## Next steps
 
+0. **Play mode**: slice 2 (`docs/PLAY.md`):
+   the opponent's list (their reactions in your turn), scoring both sides. Small slice 1
+   follow-ups: try a list with tactic cards and a manifestation lore in the UI,
+   try it on a real phone (Wake Lock, touch).
 1. Import/export follow-ups: check the text layout against a real export from the official app
    (Auxiliary units, Regiments of Renown and weapon options weren't in the sample we had; the
    importer is lenient, but our export of those sections is a guess); New Recruit's own text
@@ -226,10 +279,22 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
   saved in the same IndexedDB. Harmless; delete them if you like.
 - Test lists "Spider Test" (import checks) are saved in the browser pane's IndexedDB for
   localhost:3000. Harmless; delete them if you like.
-- The test list "Decisive Lord-Veritant" was created on sigdex.io in the in-app browser
-  during research (stored only in that browser's local storage). Harmless; delete it if you like.
+- The test lists "Decisive Lord-Veritant" and "Battle View Test" (2026-12-05) were created on sigdex.io in the in-app browser
+  during research (stored only in that browser's local storage). Harmless; delete them if you like.
 
 ## Session log
+
+### 2026-12-05: Session 5 (play mode slice 1)
+
+- Built `/play`, `/play/new`, `/play/game` and `src/lib/play/` (see "Phase 5 play mode").
+- Shared IndexedDB opener `src/lib/idb.ts` (version 2, `games` store added).
+- Timing parser: "End of (the final) battle round", "Start of battle", "CombatPhase" (no
+  space), reactions without "Reaction:" that start with "Opponent declared" (DATA.md).
+- Header: Factions link hidden below `sm` (the logo already goes home) so Play fits at 375px.
+- `AbilityCard` gained `footer` and `muted` props.
+- Abilities whose Declare needs a keyword no unit in the list has (Unbind with no Wizard) are
+  hidden from every tab, per the user ("make the phases as clean as possible").
+- 100 tests, typecheck and Prettier clean. Committed and pushed.
 
 ### 2026-12-05: Session 4 (drag-and-drop between regiments)
 

@@ -5,12 +5,15 @@ const PHASES: [RegExp, Phase][] = [
   [/start of (the )?(first )?battle round/i, 'startOfBattleRound'],
   [/start of (your|the enemy's|enemy|any|the) turn/i, 'startOfTurn'],
   [/end of (your|the enemy's|enemy|any|the) turn/i, 'endOfTurn'],
-  [/end of (the )?(final |last )?battle round/i, 'endOfTurn'],
-  [/hero phase/i, 'hero'],
-  [/movement phase/i, 'movement'],
-  [/shooting phase/i, 'shooting'],
-  [/charge phase/i, 'charge'],
-  [/combat phase/i, 'combat'],
+  [/end of (the )?(first |final |last )?battle round/i, 'endOfTurn'],
+  // "Start of Battle" (before the first battle round) counts as the start of round 1.
+  [/start of (the )?battle\b/i, 'startOfBattleRound'],
+  // Upstream sometimes drops the space ("Your CombatPhase").
+  [/hero\s*phase/i, 'hero'],
+  [/movement\s*phase/i, 'movement'],
+  [/shooting\s*phase/i, 'shooting'],
+  [/charge\s*phase/i, 'charge'],
+  [/combat\s*phase/i, 'combat'],
 ];
 
 const FREQUENCIES: [RegExp, NonNullable<Timing['frequency']>][] = [
@@ -35,7 +38,9 @@ export function parseTiming(raw: string): Timing {
     timing.reaction = reaction[1]!.trim();
     rest = rest.slice(0, reaction.index);
   } else if (
-    /^(you|an enemy|a friendly|the enemy)\b.*\b(declared|used|picked|made)\b/i.test(rest)
+    /^(you|your opponent|opponent|an enemy|a friendly|the enemy)\b.*\b(declared|used|picked|made)\b/i.test(
+      rest,
+    )
   ) {
     // A few upstream entries omit the "Reaction:" prefix.
     timing.reaction = rest;
