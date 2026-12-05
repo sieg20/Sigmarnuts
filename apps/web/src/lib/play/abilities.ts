@@ -55,6 +55,9 @@ export interface PlaySection {
   subtitle?: string;
   /** The unit (selection id) for unit and manifestation sections. */
   unitId?: string;
+  /** The warscroll of a unit or manifestation section, and its page in the rules browser. */
+  warscroll?: Unit;
+  href?: string;
   abilities: PlayAbility[];
 }
 
@@ -242,8 +245,14 @@ export function buildPlayIndex(list: ListSnapshot, armies: Army[], core: Core): 
   const findOption = (ids: PickIds) => ids.map((id) => options.get(id)).find(Boolean);
 
   const units = new Map<string, Unit>();
-  for (const a of armies) for (const u of a.units) if (!units.has(u.id)) units.set(u.id, u);
-  for (const u of [...core.units, ...core.manifestations]) if (!units.has(u.id)) units.set(u.id, u);
+  const hrefs = new Map<string, string>();
+  const addUnit = (u: Unit, href: string) => {
+    if (units.has(u.id)) return;
+    units.set(u.id, u);
+    hrefs.set(u.id, href);
+  };
+  for (const a of armies) for (const u of a.units) addUnit(u, `/army/${a.slug}/unit/${u.slug}`);
+  for (const u of [...core.units, ...core.manifestations]) addUnit(u, `/rules/unit/${u.slug}`);
 
   const sections: PlaySection[] = [];
   const section = (s: Omit<PlaySection, 'abilities'>, list: { a: Ability; from?: string }[]) => {
@@ -305,6 +314,8 @@ export function buildPlayIndex(list: ListSnapshot, armies: Army[], core: Core): 
       title: u.name,
       subtitle: [u.general ? 'General' : '', u.force].filter(Boolean).join(' · '),
       unitId: u.id,
+      warscroll: w,
+      href: w && hrefs.get(w.id),
       abilities: [
         ...(w?.abilities ?? []).map((a) => playAbility(a, id)),
         ...extra.map((x) => playAbility(x.a, id, x.from)),
@@ -330,6 +341,8 @@ export function buildPlayIndex(list: ListSnapshot, armies: Army[], core: Core): 
       title: w.name,
       subtitle: 'Manifestation',
       unitId: id,
+      warscroll: w,
+      href: hrefs.get(w.id),
       abilities: w.abilities.map((a) => playAbility(a, id)),
     });
   }

@@ -106,8 +106,11 @@ Design: `docs/PLAY.md`. Everything is free; nothing is behind a paywall (user, 2
   Reactions & any time / Passives / Units / Score, bottom bar (undo, redo, score, Next). Use
   buttons record a use (and pay CP); once-per-phase/turn/round/battle limits come back by
   themselves. Round start dialog: who goes first, underdog (suggested from the score), CP for the
-  round. End-of-turn phase shows the VP counters. Units tab: mark destroyed (hides its
-  abilities), manifestations on/off the battlefield, "show core rules" toggle. Undo/redo with
+  round. End-of-turn phase shows the VP counters. Units tab: each unit and manifestation shows
+  its Move; tap it to open its warscroll in a side sheet (`WarscrollSheet`, shared with the
+  builder's preview); unit sections in Now / Reactions / Passives have a "Warscroll" button too.
+  Mark destroyed (hides its abilities), manifestations on/off the battlefield, "show core rules"
+  toggle. Undo/redo with
   Ctrl+Z / Ctrl+Y; autosaved on every change; screen kept awake (Wake Lock) while the game is
   open; `/play`, `/play/new`, `/play/game` are precached by the service worker (`realmforge-v5`).
 - Tests: `apps/web/test/play.test.ts` (snapshot of a Stormcast list, phase/player filtering,
@@ -283,6 +286,19 @@ Design: `docs/PLAY.md`. Everything is free; nothing is behind a paywall (user, 2
   during research (stored only in that browser's local storage). Harmless; delete them if you like.
 
 ## Session log
+
+### 2026-12-05: Session 6 (play mode: warscrolls and Move)
+
+- Play sections for units and manifestations carry their warscroll (`warscroll`) and its page
+  (`href`: `/army/<slug>/unit/<unit>` or `/rules/unit/<slug>`), from the army files the game
+  already loads.
+- Units tab: a Move badge on each unit and manifestation; tapping the row opens the warscroll in
+  a side sheet. A "Warscroll" button on unit section headers in the other tabs.
+- `WarscrollPreview` split: `WarscrollSheet` (the dialog shell) is reused by play mode;
+  `WarscrollBody`'s link is optional.
+- Checked in the browser pane (dev, desktop and 375px): imported the Gloomspite sample, started a
+  game, Move on all units and the Malevolent Moon, sheet from the Units tab and from a Passives
+  header. 100 tests, typecheck clean. Committed and pushed.
 
 ### 2026-12-05: Session 5 (play mode slice 1)
 

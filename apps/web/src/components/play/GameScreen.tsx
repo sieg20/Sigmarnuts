@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AbilityCard } from '@/components/AbilityCard';
+import { WarscrollBody, WarscrollSheet } from '@/components/builder/WarscrollPreview';
 import { loadArmy, loadCore } from '@/lib/builder/details';
 import type { BuilderContext } from '@/lib/builder/types';
 import { PHASE_LABEL } from '@/lib/format';
@@ -132,6 +133,7 @@ function Game({ saved, index }: { saved: SavedGame; index: PlayIndex }) {
   const [roundOpen, setRoundOpen] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const [showCore, setShowCore] = useState(true);
+  const [viewing, setViewing] = useState<PlaySection | null>(null);
   useWakeLock();
 
   useEffect(() => {
@@ -302,6 +304,7 @@ function Game({ saved, index }: { saved: SavedGame; index: PlayIndex }) {
               state={state}
               dispatch={dispatch}
               usable={!peek}
+              onView={setViewing}
               empty={`Nothing of yours to use in the ${PHASE_LABEL[phase].toLowerCase()}${
                 mine === null ? '' : mine ? ' of your turn' : ` of ${opp}'s turn`
               }.`}
@@ -314,6 +317,7 @@ function Game({ saved, index }: { saved: SavedGame; index: PlayIndex }) {
             state={state}
             dispatch={dispatch}
             usable
+            onView={setViewing}
             empty="No reactions."
           />
         )}
@@ -323,6 +327,7 @@ function Game({ saved, index }: { saved: SavedGame; index: PlayIndex }) {
             state={state}
             dispatch={dispatch}
             usable
+            onView={setViewing}
             empty="No passive abilities."
           />
         )}
@@ -334,6 +339,7 @@ function Game({ saved, index }: { saved: SavedGame; index: PlayIndex }) {
             showCore={showCore}
             setShowCore={toggleCore}
             unusable={unusable}
+            onView={setViewing}
           />
         )}
         {tab === 'score' && (
@@ -366,6 +372,13 @@ function Game({ saved, index }: { saved: SavedGame; index: PlayIndex }) {
         canRedo={redo.length > 0}
         showScore={() => setTab('score')}
       />
+      <WarscrollSheet title={viewing?.title} open={!!viewing} onClose={() => setViewing(null)}>
+        {viewing?.warscroll ? (
+          <WarscrollBody unit={viewing.warscroll} href={viewing.href} />
+        ) : (
+          <p className="text-muted">No warscroll found for this unit.</p>
+        )}
+      </WarscrollSheet>
       <RoundDialog
         open={roundOpen}
         onOpenChange={setRoundOpen}
@@ -618,6 +631,7 @@ function SectionList({
   state,
   dispatch,
   usable,
+  onView,
   empty,
 }: {
   groups: { section: PlaySection; abilities: PlayAbility[] }[];
@@ -625,6 +639,8 @@ function SectionList({
   dispatch: (e: NewEvent) => void;
   /** Show "Use" buttons (not while looking ahead at another phase). */
   usable: boolean;
+  /** Open a unit's warscroll. */
+  onView: (s: PlaySection) => void;
   empty: string;
 }) {
   const [closed, setClosed] = useState<Set<string>>(() => new Set());
@@ -635,35 +651,46 @@ function SectionList({
         const open = !closed.has(section.id);
         return (
           <section key={section.id}>
-            <button
-              type="button"
-              aria-expanded={open}
-              onClick={() =>
-                setClosed((s) => {
-                  const n = new Set(s);
-                  if (open) n.add(section.id);
-                  else n.delete(section.id);
-                  return n;
-                })
-              }
-              className="mb-2 flex w-full items-baseline gap-2 text-left"
-            >
-              <svg
-                aria-hidden
-                viewBox="0 0 16 16"
-                width="12"
-                height="12"
-                fill="currentColor"
-                className={`shrink-0 self-center text-muted transition-transform ${open ? 'rotate-90' : ''}`}
+            <div className="mb-2 flex items-center gap-2">
+              <button
+                type="button"
+                aria-expanded={open}
+                onClick={() =>
+                  setClosed((s) => {
+                    const n = new Set(s);
+                    if (open) n.add(section.id);
+                    else n.delete(section.id);
+                    return n;
+                  })
+                }
+                className="flex min-w-0 flex-1 items-baseline gap-2 text-left"
               >
-                <path d="M5 3l6 5-6 5z" />
-              </svg>
-              <h2 className="font-display text-xl font-bold">{section.title}</h2>
-              {section.subtitle && (
-                <span className="truncate text-sm text-muted">{section.subtitle}</span>
+                <svg
+                  aria-hidden
+                  viewBox="0 0 16 16"
+                  width="12"
+                  height="12"
+                  fill="currentColor"
+                  className={`shrink-0 self-center text-muted transition-transform ${open ? 'rotate-90' : ''}`}
+                >
+                  <path d="M5 3l6 5-6 5z" />
+                </svg>
+                <h2 className="font-display text-xl font-bold">{section.title}</h2>
+                {section.subtitle && (
+                  <span className="truncate text-sm text-muted">{section.subtitle}</span>
+                )}
+                <span className="ml-auto text-sm text-muted">{abilities.length}</span>
+              </button>
+              {section.warscroll && (
+                <button
+                  type="button"
+                  onClick={() => onView(section)}
+                  className="shrink-0 rounded-md border border-border px-2 py-1 text-xs text-muted hover:bg-surface-2 hover:text-text"
+                >
+                  Warscroll
+                </button>
               )}
-              <span className="ml-auto text-sm text-muted">{abilities.length}</span>
-            </button>
+            </div>
             {open && (
               <div className="grid gap-3 md:grid-cols-2">
                 {abilities.map((a) => (
@@ -725,6 +752,7 @@ function Units({
   showCore,
   setShowCore,
   unusable,
+  onView,
 }: {
   index: PlayIndex;
   state: GameState;
@@ -733,6 +761,8 @@ function Units({
   setShowCore: (on: boolean) => void;
   /** Names of abilities hidden because no unit can use them. */
   unusable: string[];
+  /** Open a unit's warscroll. */
+  onView: (s: PlaySection) => void;
 }) {
   const units = index.sections.filter((s) => s.kind === 'unit');
   const manifestations = index.sections.filter((s) => s.kind === 'manifestation');
@@ -752,10 +782,7 @@ function Units({
             const destroyed = unitStatus(state, s.unitId!) === 'destroyed';
             return (
               <li key={s.id} className={row}>
-                <span className={`min-w-0 ${destroyed ? 'text-muted line-through' : ''}`}>
-                  <span className="block truncate font-semibold">{s.title}</span>
-                  <span className="block truncate text-xs text-muted">{s.subtitle}</span>
-                </span>
+                <UnitName section={s} onView={onView} struck={destroyed} />
                 <button
                   type="button"
                   onClick={() =>
@@ -792,7 +819,7 @@ function Units({
               const on = unitStatus(state, s.unitId!, 'off') === 'active';
               return (
                 <li key={s.id} className={row}>
-                  <span className="min-w-0 truncate font-semibold">{s.title}</span>
+                  <UnitName section={s} onView={onView} />
                   <label className="flex shrink-0 items-center gap-2 text-sm">
                     <input
                       type="checkbox"
@@ -828,5 +855,39 @@ function Units({
         </p>
       )}
     </div>
+  );
+}
+
+/** A unit's name and Move, tapping it opens the warscroll. */
+function UnitName({
+  section: s,
+  onView,
+  struck,
+}: {
+  section: PlaySection;
+  onView: (s: PlaySection) => void;
+  struck?: boolean;
+}) {
+  const move = s.warscroll?.stats.move;
+  return (
+    <button
+      type="button"
+      onClick={() => onView(s)}
+      className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-left hover:text-link"
+    >
+      <span
+        title="Move"
+        className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-full border-2 border-accent leading-none"
+      >
+        <span className="font-display text-sm font-bold">{move || '–'}</span>
+        <span className="text-[8px] font-semibold uppercase tracking-wide text-muted">Move</span>
+      </span>
+      <span className={`min-w-0 ${struck ? 'text-muted line-through' : ''}`}>
+        <span className="block truncate font-semibold underline-offset-2 hover:underline">
+          {s.title}
+        </span>
+        {s.subtitle && <span className="block truncate text-xs text-muted">{s.subtitle}</span>}
+      </span>
+    </button>
   );
 }

@@ -3,7 +3,7 @@
 import type { Unit } from '@aos/aos-data/schema';
 import * as Dialog from '@radix-ui/react-dialog';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { AbilityGrid } from '@/components/AbilityCard';
 import { Badge } from '@/components/Badge';
 import { Term } from '@/components/Term';
@@ -57,29 +57,43 @@ export function WarscrollPreview({
   }, [target, version]);
 
   return (
-    <Dialog.Root open={!!target} onOpenChange={(o) => !o && onClose()}>
+    <WarscrollSheet title={target?.name} open={!!target} onClose={onClose}>
+      {state.status === 'loading' && <p className="text-muted">Loading…</p>}
+      {state.status === 'missing' && (
+        <p className="text-muted">No warscroll found for this entry.</p>
+      )}
+      {state.status === 'ok' && (
+        <WarscrollBody unit={state.unit} href={`/army/${state.slug}/unit/${state.unit.slug}`} />
+      )}
+    </WarscrollSheet>
+  );
+}
+
+/** A side sheet for a warscroll (the builder's preview and play mode's unit view). */
+export function WarscrollSheet({
+  title,
+  open,
+  onClose,
+  children,
+}: {
+  title?: string;
+  open: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Dialog.Root open={open} onOpenChange={(o) => !o && onClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40" />
         <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-full max-w-2xl flex-col border-l border-border bg-bg shadow-xl">
           <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-            <Dialog.Title className="font-display text-xl font-bold">{target?.name}</Dialog.Title>
+            <Dialog.Title className="font-display text-xl font-bold">{title}</Dialog.Title>
             <Dialog.Description className="sr-only">Warscroll</Dialog.Description>
             <Dialog.Close className="rounded px-2 py-1 text-muted hover:bg-surface-2">
               Close
             </Dialog.Close>
           </div>
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
-            {state.status === 'loading' && <p className="text-muted">Loading…</p>}
-            {state.status === 'missing' && (
-              <p className="text-muted">No warscroll found for this entry.</p>
-            )}
-            {state.status === 'ok' && (
-              <WarscrollBody
-                unit={state.unit}
-                href={`/army/${state.slug}/unit/${state.unit.slug}`}
-              />
-            )}
-          </div>
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">{children}</div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -87,7 +101,7 @@ export function WarscrollPreview({
 }
 
 /** A compact warscroll: stats, weapons, abilities, keywords and a link to the full page. */
-export function WarscrollBody({ unit, href }: { unit: Unit; href: string }) {
+export function WarscrollBody({ unit, href }: { unit: Unit; href?: string }) {
   const ranged = unit.weapons.filter((w) => w.type === 'ranged');
   const melee = unit.weapons.filter((w) => w.type === 'melee');
   return (
@@ -119,9 +133,11 @@ export function WarscrollBody({ unit, href }: { unit: Unit; href: string }) {
           </Term>
         ))}
       </div>
-      <Link href={href} className="text-sm text-link hover:underline">
-        Open the full warscroll
-      </Link>
+      {href && (
+        <Link href={href} className="text-sm text-link hover:underline">
+          Open the full warscroll
+        </Link>
+      )}
     </>
   );
 }

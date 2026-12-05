@@ -135,6 +135,13 @@ describe.skipIf(!hasData)('play mode (generated data)', () => {
     const kq = p.sections.find((s) => s.title === 'Lord-Celestant')!;
     expect(kq.subtitle).toMatch(/^General · /);
     expect(kq.abilities.some((a) => a.from === 'Heroic Traits: Staunch Defender')).toBe(true);
+    // Units and manifestations carry their warscroll (Move, the datasheet) and its page.
+    expect(kq.warscroll?.stats.move).toMatch(/^\d+"$/);
+    expect(kq.href).toMatch(/^\/army\/stormcast-eternals\/unit\//);
+    for (const s of p.sections.filter((s) => s.kind === 'unit' || s.kind === 'manifestation')) {
+      expect(s.warscroll).toBeDefined();
+      expect(s.href).toBeDefined();
+    }
     // Two Vindictors units: separate sections, separate once-per-unit uses.
     const v = p.sections.filter((s) => s.title === 'Vindictors');
     expect(v).toHaveLength(2);
