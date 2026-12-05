@@ -19,6 +19,7 @@ import {
 import type { BuilderArmy, UnitIndex } from '../src/lib/builder/types';
 import { buildView } from '../src/lib/builder/view';
 import {
+  buildOpponentIndex,
   buildPlayIndex,
   canUse,
   coveredBy,
@@ -28,7 +29,7 @@ import {
   shownIn,
   type PlayIndex,
 } from '../src/lib/play/abilities';
-import { isUsed, nextStep, replay, roundCp, total } from '../src/lib/play/game';
+import { isUsed, nextStep, replay, roundCp, tacticKey, total } from '../src/lib/play/game';
 import type { Ability } from '@aos/aos-data/schema';
 import { snapshotList } from '../src/lib/play/snapshot';
 import type { GameEvent, GameSetup, ListSnapshot, NewEvent } from '../src/lib/play/types';
@@ -118,6 +119,27 @@ describe.skipIf(!hasData)('play mode (generated data)', () => {
     const files = [...new Set(slugs)].flatMap((s) => (s && armies.get(s) ? [armies.get(s)!] : []));
     return buildPlayIndex(list, files, core);
   };
+
+  it("reads the opponent's list without core rules, with their own unit ids", () => {
+    const list = stormcast();
+    const slugs = [list.armySlug, ...list.units.map((u) => u.armySlug)];
+    const files = [...new Set(slugs)].flatMap((s) => (s && armies.get(s) ? [armies.get(s)!] : []));
+    const mine = buildPlayIndex(list, files, core);
+    const theirs = buildOpponentIndex(list, files, core);
+    expect(theirs.sections.some((s) => s.kind === 'core' || s.id === 'season')).toBe(false);
+    expect(theirs.sections.some((s) => s.id === 'traits')).toBe(true);
+    // Same list on both sides: their units never share an id with yours.
+    const theirUnits = theirs.sections.flatMap((s) => (s.unitId ? [s.unitId] : []));
+    expect(theirUnits.length).toBe(mine.sections.filter((s) => s.unitId).length);
+    expect(theirUnits.every((id) => id.startsWith('opp:'))).toBe(true);
+    expect([...theirs.keywords.keys()].every((id) => id.startsWith('opp:'))).toBe(true);
+    // Only abilities of the sections kept.
+    const kept = new Set(theirs.sections.map((s) => s.id));
+    expect([...theirs.abilities.values()].every((a) => kept.has(a.sectionId))).toBe(true);
+    // Their abilities can still be checked against their own units' keywords.
+    const a = theirs.sections.flatMap((s) => s.abilities).find((x) => x.needs);
+    if (a) expect(canUse(theirs, a, () => true)).toBe(true);
+  });
 
   it('snapshots a list and finds the rules of everything in it', () => {
     const list = stormcast();
@@ -440,6 +462,20 @@ describe.skipIf(!hasData)('play mode (generated data)', () => {
       expect(total(s, 'opponent')).toBe(15);
       expect(nextStep(s)).toBe('end');
       expect(play([...events, { t: 'end' }]).over).toBe(true);
+    });
+
+    it("keeps each side's battle tactics apart", () => {
+      const s = play([
+        { t: 'round', first: 'me', underdog: null },
+        { t: 'tactic', card: 'c', tier: 'Affray' },
+        { t: 'tactic', card: 'c', tier: 'Affray', side: 'opponent' },
+        { t: 'tactic', card: 'c', tier: 'Strike', side: 'opponent' },
+        { t: 'tactic', card: 'c', tier: 'Strike', side: 'opponent' },
+      ]);
+      expect(s.tactics.has(tacticKey('me', 'c', 'Affray'))).toBe(true);
+      expect(s.tactics.has(tacticKey('opponent', 'c', 'Affray'))).toBe(true);
+      expect(s.tactics.has(tacticKey('opponent', 'c', 'Strike'))).toBe(false);
+      expect(s.tactics.size).toBe(2);
     });
   });
 });

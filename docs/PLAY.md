@@ -101,8 +101,13 @@ It's a phase filter, not a game: it doesn't know the round, whose turn it is, CP
      (`/play/new#opponent=<code>`) or in a game in progress. New game and the game's "Swap lists"
      box also take a pasted link or list text, or one of your lists. The opponent's list is a
      `ListSnapshot` in `GameSetup.opponentList`, never added to My lists.
-   - **2b, next:** an Opponent tab (their units with warscrolls, battle traits, formation, lores,
-     enhancements, destroyed toggles); their abilities by phase read-only; score both sides.
+   - **2b, done (2026-12-05):** an **Opponent** tab, only when their list is in the game, so the
+     rest of the screen is unchanged. Its label carries a small count of their abilities in this
+     phase; nothing of theirs is added to Now, Reactions or Passives. Inside: "This phase"
+     (their turn: what they can use; your turn: what they can react with; core rules left out),
+     "Army rules" (folded) and "Units" (warscroll, enhancements, Mark destroyed, manifestations).
+     Score: their battle tactic cards with Completed buttons; the end-of-turn reminder on Now
+     shows only the tactics of the player whose turn it is.
 3. **More tracking:** wounds per unit/model, ritual points per Priest, manifestations summoned,
    per-ability "show in these phases" override, faction trackers one army at a time.
 4. **Battleplans:** current General's Handbook battleplans in our own words (objectives,

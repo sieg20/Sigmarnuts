@@ -13,6 +13,7 @@ import { getList } from '@/lib/builder/store';
 import type { BuilderContext } from '@/lib/builder/types';
 import { PHASE_LABEL } from '@/lib/format';
 import {
+  buildOpponentIndex,
   buildPlayIndex,
   canUse,
   shownIn,
@@ -107,7 +108,7 @@ const LIMIT_LABEL: Record<Limit, string> = {
   oncePerBattle: 'Once per battle',
 };
 
-type Tab = 'now' | 'reactions' | 'passives' | 'units' | 'score';
+type Tab = 'now' | 'reactions' | 'passives' | 'units' | 'opponent' | 'score';
 
 /** Keep the screen on while a game is open (where the browser allows it). */
 function useWakeLock() {
@@ -148,6 +149,7 @@ function Game({ ctx, saved, index }: { ctx: BuilderContext; saved: SavedGame; in
   const [showCore, setShowCore] = useState(true);
   const [viewing, setViewing] = useState<PlaySection | null>(null);
   const [allReactions, setAllReactions] = useState(false);
+  const theirs = useOpponentIndex(ctx, setup.opponentList);
   useWakeLock();
 
   useEffect(() => {
@@ -236,6 +238,27 @@ function Game({ ctx, saved, index }: { ctx: BuilderContext; saved: SavedGame; in
   const passives = pick((a) => a.passive);
   const opp = setup.opponentName || 'Opponent';
 
+  // The opponent's abilities in this phase: in their turn what they can use, in yours what they
+  // can react with (and their "enemy turn" abilities). Read-only, on their own tab.
+  const theirTurn = state.active === null ? null : state.active === 'opponent';
+  const theirAlive = (id: string) =>
+    unitStatus(state, id, theirs?.manifestations.includes(id) ? 'off' : 'active') === 'active';
+  const theirNow = theirs
+    ? theirs.sections
+        .filter((s) => !s.unitId || theirAlive(s.unitId))
+        .map((s) => ({
+          section: s,
+          abilities: s.abilities.filter(
+            (a) => !a.passive && shownIn(a, phase, theirTurn) && canUse(theirs, a, theirAlive),
+          ),
+        }))
+        .filter((x) => x.abilities.length)
+    : [];
+  const theirCount = theirNow.reduce((n, x) => n + x.abilities.length, 0);
+  useEffect(() => {
+    if (!setup.opponentList) setTab((t) => (t === 'opponent' ? 'now' : t));
+  }, [setup.opponentList]);
+
   return (
     <div className="-mt-6 pb-24">
       <StatusBar
@@ -272,8 +295,26 @@ function Game({ ctx, saved, index }: { ctx: BuilderContext; saved: SavedGame; in
             ['reactions', 'Reactions & any time'],
             ['passives', 'Passives'],
             ['units', 'Units'],
+            ...(setup.opponentList
+              ? [
+                  [
+                    'opponent',
+                    <>
+                      {opp}
+                      {theirCount > 0 && (
+                        <span
+                          className="ml-1.5 rounded-full bg-surface-2 px-1.5 py-0.5 text-xs tabular-nums text-muted"
+                          title={`${theirCount} of their abilities in this phase`}
+                        >
+                          {theirCount}
+                        </span>
+                      )}
+                    </>,
+                  ] as [Tab, ReactNode],
+                ]
+              : []),
             ['score', 'Score'],
-          ] as [Tab, string][]
+          ] as [Tab, ReactNode][]
         ).map(([t, label]) => (
           <button
             key={t}
@@ -315,6 +356,7 @@ function Game({ ctx, saved, index }: { ctx: BuilderContext; saved: SavedGame; in
                 state={state}
                 setup={setup}
                 tactics={index.tactics}
+                theirTactics={theirs?.tactics}
                 dispatch={dispatch}
                 compact
               />
@@ -385,9 +427,28 @@ function Game({ ctx, saved, index }: { ctx: BuilderContext; saved: SavedGame; in
             />
           </>
         )}
+        {tab === 'opponent' && setup.opponentList && (
+          <Opponent
+            list={setup.opponentList}
+            index={theirs}
+            now={theirNow}
+            name={opp}
+            theirTurn={theirTurn}
+            phase={phase}
+            state={state}
+            dispatch={dispatch}
+            onView={setViewing}
+          />
+        )}
         {tab === 'score' && (
           <>
-            <ScorePanel state={state} setup={setup} tactics={index.tactics} dispatch={dispatch} />
+            <ScorePanel
+              state={state}
+              setup={setup}
+              tactics={index.tactics}
+              theirTactics={theirs?.tactics}
+              dispatch={dispatch}
+            />
             {!state.over && state.round > 0 && (
               <button
                 type="button"
@@ -754,6 +815,8 @@ function SectionList({
   usable,
   onView,
   empty,
+  readOnly = false,
+  startClosed = false,
 }: {
   groups: { section: PlaySection; abilities: PlayAbility[] }[];
   state: GameState;
@@ -763,8 +826,14 @@ function SectionList({
   /** Open a unit's warscroll. */
   onView: (s: PlaySection) => void;
   empty: string;
+  /** The opponent's abilities: plain cards, nothing to track. */
+  readOnly?: boolean;
+  /** Sections start folded (a long reference list). */
+  startClosed?: boolean;
 }) {
-  const [closed, setClosed] = useState<Set<string>>(() => new Set());
+  const [closed, setClosed] = useState<Set<string>>(
+    () => new Set(startClosed ? groups.map((g) => g.section.id) : []),
+  );
   if (!groups.length) return <p className="py-6 text-center text-muted">{empty}</p>;
   return (
     <>
@@ -814,9 +883,13 @@ function SectionList({
             </div>
             {open && (
               <div className="grid gap-3 md:grid-cols-2">
-                {abilities.map((a) => (
-                  <PlayCard key={a.key} a={a} state={state} dispatch={dispatch} usable={usable} />
-                ))}
+                {abilities.map((a) =>
+                  readOnly ? (
+                    <AbilityCard key={a.key} ability={a.ability} note={a.from} />
+                  ) : (
+                    <PlayCard key={a.key} a={a} state={state} dispatch={dispatch} usable={usable} />
+                  ),
+                )}
               </div>
             )}
           </section>
@@ -971,6 +1044,168 @@ function PlayCard({
   return <AbilityCard ability={a.ability} note={a.from} footer={footer} muted={used} />;
 }
 
+// -- opponent ----------------------------------------------------------------------------------
+
+/** The opponent's list as a read-only play index (rebuilt when their list changes). */
+function useOpponentIndex(ctx: BuilderContext, list: ListSnapshot | undefined) {
+  const [index, setIndex] = useState<PlayIndex | null>(null);
+  useEffect(() => {
+    setIndex(null);
+    if (!list) return;
+    let live = true;
+    Promise.all([
+      loadCore(ctx.dataVersion),
+      ...armySlugsFor(list).map((s) => loadArmy(s, ctx.dataVersion)),
+    ])
+      .then(([core, ...armies]) => live && setIndex(buildOpponentIndex(list, armies, core)))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [ctx.dataVersion, list]);
+  return index;
+}
+
+type OpponentView = 'now' | 'army' | 'units';
+
+/**
+ * The opponent's army for reference: what they can do in this phase, their army rules, and their
+ * units (warscrolls, destroyed). Nothing here is tracked except their destroyed units.
+ */
+function Opponent({
+  list,
+  index,
+  now,
+  name,
+  theirTurn,
+  phase,
+  state,
+  dispatch,
+  onView,
+}: {
+  list: ListSnapshot;
+  index: PlayIndex | null;
+  now: { section: PlaySection; abilities: PlayAbility[] }[];
+  name: string;
+  theirTurn: boolean | null;
+  phase: Phase;
+  state: GameState;
+  dispatch: (e: NewEvent) => void;
+  onView: (s: PlaySection) => void;
+}) {
+  const [view, setView] = useState<OpponentView>('now');
+  if (!index) return <p className="text-muted">Loading {name}&apos;s army…</p>;
+
+  const army = index.sections
+    .filter((s) => s.kind === 'army' && s.abilities.length)
+    .map((s) => ({ section: s, abilities: s.abilities }));
+  const count = now.reduce((n, x) => n + x.abilities.length, 0);
+  // "during deployment", "at the end of their turn", "in the hero phase of your turn".
+  const whose = theirTurn === null ? '' : theirTurn ? 'their turn' : 'your turn';
+  const when =
+    phase === 'deployment'
+      ? 'during deployment'
+      : phase === 'startOfBattleRound'
+        ? 'at the start of the battle round'
+        : phase === 'startOfTurn'
+          ? `at the start of ${whose}`
+          : phase === 'endOfTurn'
+            ? `at the end of ${whose}`
+            : `in the ${PHASE_LABEL[phase].toLowerCase()}${whose && ` of ${whose}`}`;
+  const pill = (v: OpponentView) =>
+    `rounded-full px-3 py-1.5 text-sm font-semibold ${
+      view === v ? 'bg-accent text-accent-contrast' : 'bg-surface-2 text-muted hover:text-text'
+    }`;
+
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted">
+        <b className="text-text">{list.name}</b> · {list.armyName} · {list.points} pts. For
+        reference only; change it under Units → Swap lists.
+      </p>
+      <div className="flex flex-wrap gap-1.5" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === 'now'}
+          className={pill('now')}
+          onClick={() => setView('now')}
+        >
+          This phase{count ? ` (${count})` : ''}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === 'army'}
+          className={pill('army')}
+          onClick={() => setView('army')}
+        >
+          Army rules
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === 'units'}
+          className={pill('units')}
+          onClick={() => setView('units')}
+        >
+          Units
+        </button>
+      </div>
+
+      {view === 'now' && (
+        <>
+          <p className="text-sm text-muted">
+            What {name} can do {when}
+            {theirTurn === false ? ': reactions to watch for.' : '.'} Core rules (Unbind, Redeploy…)
+            aren&apos;t listed.
+          </p>
+          <SectionList
+            key={`${state.round}-${state.turn}-${phase}`}
+            groups={now}
+            state={state}
+            dispatch={dispatch}
+            usable={false}
+            readOnly
+            onView={onView}
+            empty={`Nothing from their army ${when}.`}
+          />
+        </>
+      )}
+      {view === 'army' && (
+        <SectionList
+          groups={army}
+          state={state}
+          dispatch={dispatch}
+          usable={false}
+          readOnly
+          startClosed
+          onView={onView}
+          empty="No army rules found."
+        />
+      )}
+      {view === 'units' && (
+        <div className="space-y-6">
+          <UnitSections
+            index={index}
+            state={state}
+            dispatch={dispatch}
+            onView={onView}
+            title={`${name}'s units`}
+            note="Tap a unit for its warscroll. Destroyed units' abilities leave the This phase list."
+            showPicks
+          />
+          {index.missing.length > 0 && (
+            <p className="text-sm text-[var(--tone-orange)]">
+              No warscroll found for: {index.missing.join(', ')}.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // -- units -------------------------------------------------------------------------------------
 
 function Units({
@@ -992,79 +1227,16 @@ function Units({
   /** Open a unit's warscroll. */
   onView: (s: PlaySection) => void;
 }) {
-  const units = index.sections.filter((s) => s.kind === 'unit');
-  const manifestations = index.sections.filter((s) => s.kind === 'manifestation');
-  const row = 'flex items-center justify-between gap-3 px-3 py-2.5';
   return (
     <div className="space-y-6">
-      <section className="overflow-hidden rounded-xl border border-border bg-surface">
-        <h2 className="border-b border-border bg-surface-2 px-3 py-2 font-display text-lg font-bold">
-          Your units
-        </h2>
-        <p className="border-b border-border px-3 py-2 text-sm text-muted">
-          A destroyed unit's abilities are hidden from every phase, and so are abilities only it
-          could use (Unbind when your last Wizard dies).
-        </p>
-        <ul className="divide-y divide-border">
-          {units.map((s) => {
-            const destroyed = unitStatus(state, s.unitId!) === 'destroyed';
-            return (
-              <li key={s.id} className={row}>
-                <UnitName section={s} onView={onView} struck={destroyed} />
-                <button
-                  type="button"
-                  onClick={() =>
-                    dispatch({
-                      t: 'unit',
-                      id: s.unitId!,
-                      status: destroyed ? 'active' : 'destroyed',
-                    })
-                  }
-                  className={`shrink-0 rounded-md border px-2.5 py-1.5 text-sm ${
-                    destroyed
-                      ? 'border-[var(--tone-red)] text-[var(--tone-red)]'
-                      : 'border-border hover:bg-surface-2'
-                  }`}
-                >
-                  {destroyed ? 'Destroyed · undo' : 'Mark destroyed'}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      {manifestations.length > 0 && (
-        <section className="overflow-hidden rounded-xl border border-border bg-surface">
-          <h2 className="border-b border-border bg-surface-2 px-3 py-2 font-display text-lg font-bold">
-            Manifestations
-          </h2>
-          <p className="border-b border-border px-3 py-2 text-sm text-muted">
-            Turn one on when it's summoned to see its abilities.
-          </p>
-          <ul className="divide-y divide-border">
-            {manifestations.map((s) => {
-              const on = unitStatus(state, s.unitId!, 'off') === 'active';
-              return (
-                <li key={s.id} className={row}>
-                  <UnitName section={s} onView={onView} />
-                  <label className="flex shrink-0 items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={on}
-                      onChange={() =>
-                        dispatch({ t: 'unit', id: s.unitId!, status: on ? 'off' : 'active' })
-                      }
-                      className="h-5 w-5 accent-[var(--accent)]"
-                    />
-                    On the battlefield
-                  </label>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
+      <UnitSections
+        index={index}
+        state={state}
+        dispatch={dispatch}
+        onView={onView}
+        title="Your units"
+        note="A destroyed unit's abilities are hidden from every phase, and so are abilities only it could use (Unbind when your last Wizard dies)."
+      />
 
       <label className="flex items-center gap-2 text-sm">
         <input
@@ -1139,6 +1311,106 @@ function SwapLists({
         link={sharing || null}
       />
     </section>
+  );
+}
+
+/** A list's units (Mark destroyed) and manifestations (On the battlefield). */
+function UnitSections({
+  index,
+  state,
+  dispatch,
+  onView,
+  title,
+  note,
+  showPicks = false,
+}: {
+  index: PlayIndex;
+  state: GameState;
+  dispatch: (e: NewEvent) => void;
+  onView: (s: PlaySection) => void;
+  title: string;
+  note: string;
+  /** Add each unit's enhancements and other picks to its subtitle. */
+  showPicks?: boolean;
+}) {
+  const withPicks = (s: PlaySection): PlaySection => {
+    if (!showPicks) return s;
+    const picks = [...new Set(s.abilities.flatMap((a) => (a.from ? [a.from] : [])))];
+    return picks.length
+      ? { ...s, subtitle: [s.subtitle, ...picks].filter(Boolean).join(' · ') }
+      : s;
+  };
+  const units = index.sections.filter((s) => s.kind === 'unit');
+  const manifestations = index.sections.filter((s) => s.kind === 'manifestation');
+  const row = 'flex items-center justify-between gap-3 px-3 py-2.5';
+  return (
+    <>
+      <section className="overflow-hidden rounded-xl border border-border bg-surface">
+        <h2 className="border-b border-border bg-surface-2 px-3 py-2 font-display text-lg font-bold">
+          {title}
+        </h2>
+        <p className="border-b border-border px-3 py-2 text-sm text-muted">{note}</p>
+        <ul className="divide-y divide-border">
+          {units.map((s) => {
+            const destroyed = unitStatus(state, s.unitId!) === 'destroyed';
+            return (
+              <li key={s.id} className={row}>
+                <UnitName section={withPicks(s)} onView={onView} struck={destroyed} />
+                <button
+                  type="button"
+                  onClick={() =>
+                    dispatch({
+                      t: 'unit',
+                      id: s.unitId!,
+                      status: destroyed ? 'active' : 'destroyed',
+                    })
+                  }
+                  className={`shrink-0 rounded-md border px-2.5 py-1.5 text-sm ${
+                    destroyed
+                      ? 'border-[var(--tone-red)] text-[var(--tone-red)]'
+                      : 'border-border hover:bg-surface-2'
+                  }`}
+                >
+                  {destroyed ? 'Destroyed · undo' : 'Mark destroyed'}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      {manifestations.length > 0 && (
+        <section className="overflow-hidden rounded-xl border border-border bg-surface">
+          <h2 className="border-b border-border bg-surface-2 px-3 py-2 font-display text-lg font-bold">
+            Manifestations
+          </h2>
+          <p className="border-b border-border px-3 py-2 text-sm text-muted">
+            Turn one on when it's summoned to see its abilities.
+          </p>
+          <ul className="divide-y divide-border">
+            {manifestations.map((s) => {
+              const on = unitStatus(state, s.unitId!, 'off') === 'active';
+              return (
+                <li key={s.id} className={row}>
+                  <UnitName section={s} onView={onView} />
+                  <label className="flex shrink-0 items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      onChange={() =>
+                        dispatch({ t: 'unit', id: s.unitId!, status: on ? 'off' : 'active' })
+                      }
+                      className="h-5 w-5 accent-[var(--accent)]"
+                    />
+                    On the battlefield
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+    </>
   );
 }
 

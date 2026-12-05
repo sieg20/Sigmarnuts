@@ -290,6 +290,19 @@ sync arrives. The list is copied into the game so editing it later doesn't chang
 - The Factions nav link is hidden on phones: the logo already links home, and the header needs
   the room for Play.
 
+## 2026-12-05: The opponent's army lives on its own tab (no clutter on Now)
+
+The user asked that the opponent's abilities not clutter the play screen. So nothing of theirs is
+mixed into Now, Reactions or Passives: they get one tab, shown only when their list is in the
+game, whose label carries a small count of their abilities in the current phase (the cue to
+look). Inside, three small views (This phase, Army rules folded, Units). Core and season rules
+are left out of their index (the same for both armies; you already see them on your side).
+Their abilities are read-only: no Use buttons, no once-per tracking. Their unit ids are prefixed
+`opp:` so a destroyed or summoned unit of theirs never touches yours (both lists can share a
+manifestation or be the same saved list). Tactic events got an optional `side` (absent = you,
+so older games replay unchanged). The end-of-turn score reminder shows only the active player's
+tactics, so it doesn't grow either.
+
 ## 2026-12-05: Swapping lists at the table: QR code of the share link, no server
 
 To get the opponent's list onto your phone, one player shows a QR code of the existing share

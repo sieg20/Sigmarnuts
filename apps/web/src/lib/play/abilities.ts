@@ -452,3 +452,25 @@ export function buildPlayIndex(list: ListSnapshot, armies: Army[], core: Core): 
   const abilities = new Map(all.map((a) => [a.key, a] as const));
   return { sections, abilities, tactics, manifestations, missing, keywords, fury };
 }
+
+/**
+ * The opponent's army, read-only: their list's index without the core rules and season rules
+ * (the same for both armies), and with their unit ids prefixed `opp:` so marking one of their
+ * units destroyed never touches one of yours (both lists can share a manifestation, or even be
+ * the same saved list).
+ */
+export function buildOpponentIndex(list: ListSnapshot, armies: Army[], core: Core): PlayIndex {
+  const index = buildPlayIndex(list, armies, core);
+  const opp = (id: string) => `opp:${id}`;
+  const sections = index.sections
+    .filter((s) => s.kind !== 'core' && s.id !== 'season')
+    .map((s) => (s.unitId ? { ...s, unitId: opp(s.unitId) } : s));
+  const keep = new Set(sections.map((s) => s.id));
+  return {
+    ...index,
+    sections,
+    abilities: new Map([...index.abilities].filter(([, a]) => keep.has(a.sectionId))),
+    manifestations: index.manifestations.map(opp),
+    keywords: new Map([...index.keywords].map(([id, k]) => [opp(id), k])),
+  };
+}

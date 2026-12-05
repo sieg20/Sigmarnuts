@@ -10,7 +10,8 @@ screens (`/lists`), import/export (app-format text both ways, share links, backu
 moving units between regiments (drag or "Move to…") work; folders/tags are left.
 Phase 5 (play mode) slice 1 is built: `/play` (battle view + game tracker), see "Phase 5 play
 mode" below. Slice 2a (swapping lists: QR code, share menu, the opponent's list kept in a game)
-is built (session 9), committed and pushed (`926639b`). The General's Handbook 2026-27 fury level / rage dice rules are on the rules page
+is built (session 9), committed and pushed (`926639b`). Slice 2b (Opponent tab: their
+abilities this phase, army rules, units; their battle tactics on Score) is built (session 10). The General's Handbook 2026-27 fury level / rage dice rules are on the rules page
 and tracked in play mode (session 7).**
 Drag-and-drop is committed and pushed (`62653ba`). Play mode slice 1 is committed and pushed
 (2026-12-05). Fury and rage dice (session 7) and Ignite Fury + reactions by phase (session 8) are committed and pushed. CI / GitHub Pages runs since `3a02cf9` (passed) weren't checked (no `gh` CLI on
@@ -90,6 +91,18 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
   load (no failed requests). The builder was clicked through on a local copy of the export, not
   on the live site. (Locally, the browser pane sometimes refuses to register service workers on
   localhost; that's the pane, not the app.)
+
+### Phase 5 play mode, slice 2b: the Opponent tab (session 10)
+
+- `buildOpponentIndex` (`lib/play/abilities.ts`): their list's play index without core/season
+  sections, unit ids prefixed `opp:`. Loaded by `useOpponentIndex` in `GameScreen.tsx`, rebuilt
+  when their list changes mid-game.
+- `Opponent` component (`GameScreen.tsx`): tab only when `setup.opponentList` is set, with a
+  count badge; views This phase / Army rules / Units. `SectionList` got `readOnly` (plain
+  `AbilityCard`s) and `startClosed`; the unit rows moved to `UnitSections` (shared with your
+  Units tab; `showPicks` adds enhancements to the subtitle).
+- Score (`Score.tsx`): `TacticList` per side; `tactic` events have an optional `side`,
+  stored under `tacticKey()` (`opp:` prefix for theirs).
 
 ### Phase 5 play mode, slice 2a: swapping lists (session 9)
 
@@ -245,10 +258,11 @@ Design: `docs/PLAY.md`. Everything is free; nothing is behind a paywall (user, 2
    reactions to Attack/Fight abilities (All-out Attack/Defence...) could also be offered then
    (not done: it would add them to every end of turn); the importer didn't match "Fellwater Troggoths (Scourge of Aqshy)" / "Sunsteala Wheelas
    (Scourge of Aqshy)" (check why); try a faction rage ability's buttons in the UI.
-1. **Play mode**: slice 2b (`docs/PLAY.md`): an Opponent tab with their warscrolls and army
-   rules (the list is already in `GameSetup.opponentList`), their reactions in your turn and
-   abilities in theirs, scoring both sides. Slice 2a follow-ups: scan the QR code with a real
-   phone off the live site; maybe tick "more auxiliary units" from both lists automatically. Small slice 1
+1. **Play mode**: slice 3 (`docs/PLAY.md`: wounds, ritual points, manifestations, per-ability
+   phase override, faction trackers). Slice 2 follow-ups: scan the QR code with a real phone off
+   the live site; try the Opponent tab with a big real list (formation, lores, enhancements,
+   manifestations); maybe tick "more auxiliary units" from both lists automatically. The
+   importer didn't take "Lord-Celestant (General)" (a "(General)" suffix on a unit line). Small slice 1
    follow-ups: try a list with tactic cards and a manifestation lore in the UI,
    try it on a real phone (Wake Lock, touch).
 2. Import/export follow-ups: check the text layout against a real export from the official app
@@ -314,6 +328,19 @@ Design: `docs/PLAY.md`. Everything is free; nothing is behind a paywall (user, 2
   during research (stored only in that browser's local storage). Harmless; delete them if you like.
 
 ## Session log
+
+### 2026-12-05: Session 10 (Opponent tab, both sides' battle tactics)
+
+- The user asked for steps 3–4 (their army in play mode, their abilities by phase, scoring both
+  sides) without cluttering the play screen: everything of theirs is on one Opponent tab with a
+  count badge (DECISIONS).
+- Tests: 108 pass (opponent index: no core, `opp:` ids; tactics per side), typecheck clean.
+  Checked in the browser pane (dev, desktop and 375px) with a Skaven vs Stormcast game: no tab
+  without their list; tab + badge after pasting it; deployment 1, my hero phase 0, my combat
+  phase 3 (Lord-Celestant's reaction, Hold the Shieldwall ×2), 2 after marking their
+  Lord-Celestant destroyed (my units untouched); their warscroll opens; Army rules folded;
+  their tactics on Score, "Done · R1" and the destroyed unit survive a reload; the end-of-turn
+  reminder shows their tactics only at the end of their turn.
 
 ### 2026-12-05: Session 9 (swapping lists: QR code, opponent's list in a game)
 

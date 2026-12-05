@@ -88,7 +88,8 @@ export type GameEvent = { at: number } & (
   | { t: 'fury'; side: Side; delta: number }
   | { t: 'rage'; delta: number }
   | { t: 'vp'; side: Side; delta: number }
-  | { t: 'tactic'; card: string; tier: string }
+  /** A battle tactic tier completed (or un-ticked); `side` absent in games before slice 2b. */
+  | { t: 'tactic'; card: string; tier: string; side?: Side }
   | { t: 'unit'; id: string; status: UnitStatus }
   | { t: 'end' }
 );

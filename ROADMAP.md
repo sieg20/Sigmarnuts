@@ -81,7 +81,7 @@ Design and decisions: `docs/PLAY.md`. One phone per player; the opponent's list 
 - [x] Slice 2a: swap lists. Share sheet with a QR code and the phone's share menu; the
       opponent's list kept in the game (from a scanned or pasted link, pasted text or one of your
       lists), at New game or mid-game
-- [ ] Slice 2b: opponent's list in play (an Opponent tab with their warscrolls and army rules,
+- [x] Slice 2b: opponent's list in play (an Opponent tab with their warscrolls and army rules,
       their reactions in your turn, their abilities in theirs), score both sides
 - [ ] Slice 3: wound tracking, ritual points, manifestations, per-ability phase override,
       faction trackers

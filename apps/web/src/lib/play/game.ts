@@ -48,7 +48,7 @@ export interface GameState extends When {
   vp: Record<Side, number[]>;
   /** Uses of each ability (by usage key), with when they happened. */
   used: Map<string, When[]>;
-  /** Battle tactic tiers completed: `${card}:${tier}` -> when. */
+  /** Battle tactic tiers completed: `tacticKey(...)` -> when. */
   tactics: Map<string, When>;
   units: Map<string, UnitStatus>;
   over: boolean;
@@ -96,6 +96,10 @@ export function underdogByScore(s: GameState): Side | null {
   const opp = total(s, 'opponent');
   return me === opp ? null : me < opp ? 'me' : 'opponent';
 }
+
+/** Where a completed tactic tier is kept (both players can hold the same card). */
+export const tacticKey = (side: Side, card: string, tier: string) =>
+  `${side === 'opponent' ? 'opp:' : ''}${card}:${tier}`;
 
 export const total = (s: GameState, side: Side) => s.vp[side].reduce((a, b) => a + b, 0);
 
@@ -153,7 +157,7 @@ function apply(setup: GameSetup, s: GameState, e: GameEvent): GameState {
     }
     case 'tactic': {
       const tactics = new Map(s.tactics);
-      const k = `${e.card}:${e.tier}`;
+      const k = tacticKey(e.side ?? 'me', e.card, e.tier);
       if (tactics.has(k)) tactics.delete(k);
       else tactics.set(k, when(s));
       return { ...s, tactics };
