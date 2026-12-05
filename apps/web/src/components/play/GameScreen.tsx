@@ -3,7 +3,7 @@
 import type { Phase } from '@aos/aos-data/schema';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AbilityCard } from '@/components/AbilityCard';
 import { WarscrollBody, WarscrollSheet } from '@/components/builder/WarscrollPreview';
 import { loadArmy, loadCore } from '@/lib/builder/details';
@@ -21,6 +21,7 @@ import {
 import {
   ALL_PHASES,
   isUsed,
+  MAX_FURY,
   nextStep,
   replay,
   roundLabel,
@@ -32,7 +33,7 @@ import {
 } from '@/lib/play/game';
 import { armySlugsFor } from '@/lib/play/snapshot';
 import { getGame, putGame } from '@/lib/play/store';
-import type { GameEvent, GameSetup, NewEvent, SavedGame } from '@/lib/play/types';
+import type { GameEvent, GameSetup, NewEvent, SavedGame, Side } from '@/lib/play/types';
 import { RoundDialog, ScorePanel } from './Score';
 
 /** Loads the game and its army data, then shows it. */
@@ -222,6 +223,7 @@ function Game({ saved, index }: { saved: SavedGame; index: PlayIndex }) {
       <StatusBar
         state={state}
         setup={setup}
+        fury={index.fury}
         phase={phase}
         peeking={peek !== null}
         setPeek={(p) => {
@@ -402,6 +404,7 @@ const ICON_BTN =
 function StatusBar({
   state,
   setup,
+  fury,
   phase,
   peeking,
   setPeek,
@@ -409,6 +412,8 @@ function StatusBar({
 }: {
   state: GameState;
   setup: GameSetup;
+  /** Show fury levels and rage dice (General's Handbook 2026-27). */
+  fury: boolean;
   phase: Phase;
   peeking: boolean;
   setPeek: (p: Phase) => void;
@@ -470,6 +475,34 @@ function StatusBar({
           </button>
         </div>
       </div>
+      {fury && (
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Stepper
+            label="Fury"
+            title="Your fury level"
+            value={state.fury.me}
+            max={MAX_FURY}
+            disabled={state.over}
+            change={(delta) => dispatch({ t: 'fury', side: 'me', delta })}
+          />
+          <Stepper
+            label="Rage"
+            title="Your rage dice"
+            value={state.rage}
+            disabled={state.over}
+            change={(delta) => dispatch({ t: 'rage', delta })}
+          />
+          <Stepper
+            label={`${opp} fury`}
+            title={`${opp}'s fury level`}
+            value={state.fury.opponent}
+            max={MAX_FURY}
+            disabled={state.over}
+            change={(delta) => dispatch({ t: 'fury', side: 'opponent', delta })}
+            tone="text-[var(--tone-blue)]"
+          />
+        </div>
+      )}
       <div
         ref={strip}
         className="-mx-1 mt-2 flex gap-1 overflow-x-auto px-1"
@@ -498,6 +531,53 @@ function StatusBar({
             </button>
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+/** A small − value + control for the fury row. */
+function Stepper({
+  label,
+  title,
+  value,
+  max,
+  disabled,
+  change,
+  tone = '',
+}: {
+  label: string;
+  title: string;
+  value: number;
+  max?: number;
+  disabled: boolean;
+  change: (delta: number) => void;
+  tone?: string;
+}) {
+  const b = 'h-8 w-7 text-base text-muted hover:text-text disabled:opacity-40';
+  return (
+    <div className="flex min-w-0 items-center gap-1" title={title}>
+      <span className={`truncate text-xs font-semibold ${tone || 'text-muted'}`}>{label}</span>
+      <div className="flex shrink-0 items-center rounded-md border border-border bg-surface">
+        <button
+          type="button"
+          onClick={() => change(-1)}
+          disabled={disabled || value <= 0}
+          aria-label={`Lower ${title.toLowerCase()}`}
+          className={b}
+        >
+          −
+        </button>
+        <b className="min-w-5 text-center font-display tabular-nums">{value}</b>
+        <button
+          type="button"
+          onClick={() => change(1)}
+          disabled={disabled || (max !== undefined && value >= max)}
+          aria-label={`Raise ${title.toLowerCase()}`}
+          className={b}
+        >
+          +
+        </button>
       </div>
     </div>
   );
@@ -717,27 +797,110 @@ function PlayCard({
   usable: boolean;
 }) {
   const used = isUsed(state, a.usageKey, a.limit);
-  const tracked = !!a.limit || !!a.cost;
+  const tracked = !!a.limit || !!a.cost || !!a.rage || !!a.special;
   const short = a.cost !== undefined && a.cost > state.cp;
+  const btn = (on: boolean) =>
+    `rounded-md px-3 py-1.5 text-sm font-semibold ${
+      on ? 'bg-accent text-accent-contrast disabled:opacity-40' : 'bg-surface-2 text-muted'
+    }`;
+
+  const use = (rage = 0) => {
+    const fury: Partial<Record<Side, number>> = {};
+    // "If your opponent's fury level is lower than yours, they must increase it by 1."
+    if (a.rage?.bump && rage > 0 && state.fury.opponent < state.fury.me) fury.opponent = 1;
+    // Fight Through the Pain: 1 fury level for each rage dice.
+    if (a.special === 'pain') fury.me = -rage;
+    dispatch({
+      t: 'use',
+      key: a.usageKey,
+      cost: a.cost,
+      ...(rage ? { rage } : {}),
+      ...(Object.keys(fury).length ? { fury } : {}),
+    });
+  };
+
+  let buttons: ReactNode = null;
+  if (a.special === 'simmer') {
+    buttons = <span className="text-xs text-muted">Done for you at the start of each round</span>;
+  } else if (a.special === 'heat') {
+    buttons = used ? (
+      <span className={btn(false)}>Used</span>
+    ) : (
+      <span className="flex gap-1.5">
+        {(['me', 'opponent'] as const).map((attacker) => (
+          <button
+            key={attacker}
+            type="button"
+            onClick={() =>
+              dispatch({
+                t: 'use',
+                key: a.usageKey,
+                setFury: attacker === 'me' ? { me: 1, opponent: 2 } : { me: 2, opponent: 1 },
+              })
+            }
+            className={btn(true)}
+          >
+            {attacker === 'me' ? 'I’m the attacker' : 'I’m the defender'}
+          </button>
+        ))}
+      </span>
+    );
+  } else if (a.rage) {
+    // One button per number of rage dice you could spend (0 only when there's a use to record).
+    const top = Math.min(a.rage.max, state.rage, MAX_FURY);
+    const counts: number[] = [];
+    for (let n = a.rage.min; n <= Math.max(top, a.rage.min); n++)
+      if (n > 0 || a.limit || a.cost) counts.push(n);
+    const cp = a.cost ? ` · ${a.cost} CP` : '';
+    const multi = counts.filter((n) => n > 0).length > 1;
+    const verb = a.special === 'pain' ? 'Spend' : 'Use with';
+    buttons = used ? (
+      <span className={btn(false)}>Used</span>
+    ) : (
+      <span className="flex flex-wrap items-center justify-end gap-1.5">
+        {multi && <span className="text-xs text-muted">{verb}</span>}
+        {counts.map((n) => (
+          <button
+            key={n}
+            type="button"
+            disabled={short || n > state.rage}
+            onClick={() => use(n)}
+            title={
+              n > state.rage
+                ? 'Not enough rage dice'
+                : short
+                  ? 'Not enough command points'
+                  : undefined
+            }
+            className={btn(true)}
+          >
+            {n === 0 ? `Use${cp}` : `${multi ? '' : `${verb} `}${n} rage${cp}`}
+          </button>
+        ))}
+      </span>
+    );
+  } else {
+    buttons = (
+      <button
+        type="button"
+        disabled={used || short}
+        onClick={() => use()}
+        title={short ? 'Not enough command points' : undefined}
+        className={btn(!used)}
+      >
+        {used ? 'Used' : a.cost ? `Use · ${a.cost} CP` : 'Use'}
+      </button>
+    );
+  }
+
   const footer = tracked ? (
     <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2">
       <span className="text-xs text-muted">
         {a.limit ? LIMIT_LABEL[a.limit] : ''}
         {a.limit && a.usageKey.startsWith('army:') ? ' (army)' : ''}
+        {a.rage && state.rage === 0 && !used ? (a.limit ? ' · ' : '') + 'No rage dice' : ''}
       </span>
-      {usable && !state.over && (
-        <button
-          type="button"
-          disabled={used || short}
-          onClick={() => dispatch({ t: 'use', key: a.usageKey, cost: a.cost })}
-          title={short ? 'Not enough command points' : undefined}
-          className={`rounded-md px-3 py-1.5 text-sm font-semibold ${
-            used ? 'bg-surface-2 text-muted' : 'bg-accent text-accent-contrast disabled:opacity-40'
-          }`}
-        >
-          {used ? 'Used' : a.cost ? `Use · ${a.cost} CP` : 'Use'}
-        </button>
-      )}
+      {usable && !state.over && buttons}
     </div>
   ) : undefined;
   return <AbilityCard ability={a.ability} note={a.from} footer={footer} muted={used} />;

@@ -287,7 +287,8 @@ export type RegimentOfRenown = z.infer<typeof RegimentOfRenown>;
 
 /** A universal ability every army can use (written by hand, see `src/core-abilities.ts`). */
 export const CoreAbility = z.object({
-  group: z.enum(['core', 'command', 'magic']),
+  /** season: the battle pack's season rules (fury and rage dice in the 2026-27 handbook). */
+  group: z.enum(['core', 'command', 'magic', 'season']),
   ability: Ability,
   /** A clarification shown under the card (a consequence of other rules, a recent change). */
   note: z.string().optional(),
@@ -298,7 +299,15 @@ export const CoreAbilities = z.object({
   /** Which rules these follow. */
   source: z.string(),
   /** General rules the abilities depend on (command points, casting...). */
-  notes: z.array(z.object({ name: z.string(), text: z.string() })),
+  notes: z.array(
+    z.object({
+      name: z.string(),
+      text: z.string(),
+      group: z.enum(['core', 'season']).optional(),
+    }),
+  ),
+  /** The battle pack the season rules belong to, and which battle pack ids use them. */
+  season: z.object({ name: z.string(), battlePacks: z.array(z.string()) }),
   abilities: z.array(CoreAbility),
 });
 export type CoreAbilities = z.infer<typeof CoreAbilities>;

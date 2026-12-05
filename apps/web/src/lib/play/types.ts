@@ -67,8 +67,20 @@ export interface When {
 export type GameEvent = { at: number } & (
   | { t: 'round'; first: Side; underdog: Side | null }
   | { t: 'next' }
-  | { t: 'use'; key: string; cost?: number }
+  | {
+      t: 'use';
+      key: string;
+      cost?: number;
+      /** Rage dice spent. */
+      rage?: number;
+      /** Fury level changes it caused (an opponent catching up, Fight Through the Pain). */
+      fury?: Partial<Record<Side, number>>;
+      /** Fury levels it set (Raising the Heat). */
+      setFury?: Record<Side, number>;
+    }
   | { t: 'cp'; delta: number }
+  | { t: 'fury'; side: Side; delta: number }
+  | { t: 'rage'; delta: number }
   | { t: 'vp'; side: Side; delta: number }
   | { t: 'tactic'; card: string; tier: string }
   | { t: 'unit'; id: string; status: UnitStatus }

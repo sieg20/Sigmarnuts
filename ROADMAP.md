@@ -76,6 +76,8 @@ Design and decisions: `docs/PLAY.md`. One phone per player; the opponent's list 
 - [x] Slice 1: battle view + game tracker. Abilities of your list by phase and by whose turn,
       round / turn / phase stepper, once-per limits that reset themselves, command points,
       manual VP and battle tactics, destroyed units, undo, saved games, keep-awake, offline
+- [x] Fury and rage dice (GHB 2026-27 season rules): rules page, fury/rage tracking, rage costs
+      on faction abilities
 - [ ] Slice 2: opponent's list (their reactions in your turn, their abilities in theirs),
       score both sides
 - [ ] Slice 3: wound tracking, ritual points, manifestations, per-ability phase override,

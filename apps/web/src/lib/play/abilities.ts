@@ -39,11 +39,49 @@ export interface PlayAbility {
   limit?: Limit;
   /** Command point cost. */
   cost?: number;
+  /** Rage dice it spends (General's Handbook 2026-27 battle pack only). */
+  rage?: RageUse;
+  /** Season rules the game screen handles itself. */
+  special?: 'heat' | 'simmer' | 'pain';
   /**
    * The friendly unit it needs, from its Declare (or Used By): any one of these keyword sets
    * ("a friendly WIZARD or PRIEST" -> [["WIZARD"], ["PRIEST"]]). Absent: anyone can use it.
    */
   needs?: string[][];
+}
+
+/** How many rage dice an ability spends, and what spending them does to fury levels. */
+export interface RageUse {
+  min: number;
+  /** Infinity: any number. */
+  max: number;
+  /** "If your opponent's fury level is lower than yours, they must increase it by 1." */
+  bump: boolean;
+}
+
+const SPEND = /\b(you can )?spend (?:up to (\d+)|(any number of)|(\d+)) rage dice( for each)?/i;
+
+/**
+ * The rage dice an ability spends as part of using it, from its effect: "Spend 1 rage dice."
+ * (1), "You can spend 1 rage dice. If you do:" (0 or 1), "spend up to 3" (1 to 3), "Spend any
+ * number" / "1 rage dice for each target" (1 or more). Not: "if you spend rage dice as part of
+ * the 'Fight Through the Pain' ability", or rage dice the opponent spends.
+ */
+export function rageUseOf(a: Ability): RageUse | undefined {
+  const text = plain(a.effect ?? '');
+  const m = SPEND.exec(text);
+  if (!m) return undefined;
+  const before = text.slice(0, m.index);
+  if (/\b(if(?: you)?|opponent(?: must| cannot| would)?|they must)\s*$/i.test(before))
+    return undefined;
+  const optional = !!m[1];
+  const any = !!m[3] || !!m[5];
+  const max = any ? Infinity : Number(m[2] ?? m[4]);
+  return {
+    min: optional ? 0 : Math.min(1, max),
+    max,
+    bump: /if your opponent's fury level is lower than yours/i.test(text),
+  };
 }
 
 export type SectionKind = 'core' | 'army' | 'unit' | 'manifestation';
@@ -72,6 +110,8 @@ export interface PlayIndex {
   missing: string[];
   /** Keywords of each unit and manifestation, by unit id (the section's `unitId`). */
   keywords: Map<string, Set<string>>;
+  /** The battle pack has fury levels and rage dice. */
+  fury: boolean;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -225,6 +265,12 @@ function playAbility(a: Ability, sectionId: string, from?: string): PlayAbility 
 // ---------------------------------------------------------------------------------------------
 // Building the index
 
+const SPECIAL: Record<string, PlayAbility['special']> = {
+  'core:raising-the-heat': 'heat',
+  'core:simmering-rage': 'simmer',
+  'core:fight-through-the-pain': 'pain',
+};
+
 export function buildPlayIndex(list: ListSnapshot, armies: Army[], core: Core): PlayIndex {
   const army = armies.find((a) => a.slug === list.armySlug);
   const family = armies.filter((a) => a.slug === list.armySlug || a.slug === list.parentSlug);
@@ -262,8 +308,21 @@ export function buildPlayIndex(list: ListSnapshot, armies: Army[], core: Core): 
 
   section(
     { id: 'core', kind: 'core', title: 'Core rules', subtitle: 'Every army' },
-    core.coreAbilities.abilities.map((c) => ({ a: c.ability })),
+    core.coreAbilities.abilities.filter((c) => c.group !== 'season').map((c) => ({ a: c.ability })),
   );
+  const fury = core.coreAbilities.season.battlePacks.includes(list.battlePackId);
+  if (fury)
+    section(
+      {
+        id: 'season',
+        kind: 'army',
+        title: 'Fury and rage dice',
+        subtitle: core.coreAbilities.season.name,
+      },
+      core.coreAbilities.abilities
+        .filter((c) => c.group === 'season')
+        .map((c) => ({ a: c.ability })),
+    );
   section(
     { id: 'traits', kind: 'army', title: 'Battle traits', subtitle: list.armyName },
     (army?.battleTraits ?? []).map((a) => ({ a })),
@@ -383,6 +442,12 @@ export function buildPlayIndex(list: ListSnapshot, armies: Army[], core: Core): 
       p.needs = needs;
   }
 
+  if (fury)
+    for (const p of all) {
+      p.special = SPECIAL[p.ability.id];
+      p.rage = p.special === 'pain' ? { min: 0, max: Infinity, bump: false } : rageUseOf(p.ability);
+    }
+
   const abilities = new Map(all.map((a) => [a.key, a] as const));
-  return { sections, abilities, tactics, manifestations, missing, keywords };
+  return { sections, abilities, tactics, manifestations, missing, keywords, fury };
 }

@@ -28,6 +28,10 @@ export const ALL_PHASES: Phase[] = ['deployment', 'startOfBattleRound', ...TURN_
 /** Command points each battle round, before the extras. */
 export const BASE_CP = 4;
 
+/** Fury levels go from 0 to 7. */
+export const MAX_FURY = 7;
+const clampFury = (n: number) => Math.min(MAX_FURY, Math.max(0, n));
+
 export interface GameState extends When {
   /** Who takes the first turn this round (null before round 1). */
   first: Side | null;
@@ -36,6 +40,10 @@ export interface GameState extends When {
   active: Side | null;
   /** Your command points. */
   cp: number;
+  /** Fury level per side (General's Handbook 2026-27; stays 0 in other battle packs). */
+  fury: Record<Side, number>;
+  /** Your rage dice. */
+  rage: number;
   /** Victory points per side and round (index 0 = round 1). */
   vp: Record<Side, number[]>;
   /** Uses of each ability (by usage key), with when they happened. */
@@ -57,6 +65,8 @@ export function initialState(): GameState {
     underdog: null,
     active: null,
     cp: 0,
+    fury: { me: 0, opponent: 0 },
+    rage: 0,
     vp: { me: Array(ROUNDS).fill(0), opponent: Array(ROUNDS).fill(0) },
     used: new Map(),
     tactics: new Map(),
@@ -104,6 +114,8 @@ function apply(setup: GameSetup, s: GameState, e: GameEvent): GameState {
         underdog: e.underdog,
         active: null,
         cp: roundCp(setup, e.underdog),
+        // Simmering Rage: unspent rage dice are lost, and you gain your fury level in new ones.
+        rage: s.fury.me,
       };
     }
     case 'next': {
@@ -116,10 +128,23 @@ function apply(setup: GameSetup, s: GameState, e: GameEvent): GameState {
     case 'use': {
       const used = new Map(s.used);
       used.set(e.key, [...(used.get(e.key) ?? []), when(s)]);
-      return { ...s, used, cp: Math.max(0, s.cp - (e.cost ?? 0)) };
+      const fury = e.setFury ? { ...e.setFury } : { ...s.fury };
+      for (const side of ['me', 'opponent'] as const)
+        fury[side] = clampFury(fury[side] + (e.fury?.[side] ?? 0));
+      return {
+        ...s,
+        used,
+        cp: Math.max(0, s.cp - (e.cost ?? 0)),
+        rage: Math.max(0, s.rage - (e.rage ?? 0)),
+        fury,
+      };
     }
     case 'cp':
       return { ...s, cp: Math.max(0, s.cp + e.delta) };
+    case 'fury':
+      return { ...s, fury: { ...s.fury, [e.side]: clampFury(s.fury[e.side] + e.delta) } };
+    case 'rage':
+      return { ...s, rage: Math.max(0, s.rage + e.delta) };
     case 'vp': {
       const i = Math.min(Math.max(s.round, 1), ROUNDS) - 1;
       const list = [...s.vp[e.side]];

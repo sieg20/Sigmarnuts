@@ -290,6 +290,25 @@ sync arrives. The list is copied into the game so editing it later doesn't chang
 - The Factions nav link is hidden on phones: the logo already links home, and the header needs
   the room for Play.
 
+## 2026-12-05: Fury and rage dice: hand-written season rules, tracked in play mode
+
+The 2026-27 handbook's fury level / rage dice rules aren't in the upstream data, so they join the
+hand-written core abilities as group `season`, tied to the GHB 2026-27 battle pack id (other
+battle packs don't show them in play mode). Source: Wahapedia's handbook page, which the user
+confirmed matches the printed book; wording is ours.
+
+Play mode tracks your fury level, your rage dice and the opponent's fury level (not the
+opponent's rage dice: their resource, and they rarely matter to you). Raising the Heat asks
+"attacker or defender" and sets both levels; Simmering Rage is applied by the round start event
+(rage dice = fury level, the old ones are lost); Fight Through the Pain lowers your fury per die.
+Faction abilities get "Use with N rage" buttons from their effect text (`rageUseOf`), and the
+"opponent's fury level is lower than yours" bump is applied by the use event. Anything else
+(6s on Eruption of Fury, abilities that give rage dice or fury) is a manual −/+ in the status
+bar. Each change is one event, so undo works the same as for command points.
+
+Bold glossary terms in rules text now get tooltips too (`**rage dice**`, `**fury level**`), not
+only `^^keywords^^`: a bold phrase is only a tooltip when the glossary has that exact name.
+
 ## 2026-12-05: Play mode hides abilities no unit can use, from the Declare's keywords
 
 The user wants the phases as clean as possible. An ability is hidden when the first

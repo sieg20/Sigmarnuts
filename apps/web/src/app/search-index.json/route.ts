@@ -68,7 +68,9 @@ export function GET() {
           ? 'Command'
           : group === 'magic'
             ? 'Core ability (magic)'
-            : 'Core ability',
+            : group === 'season'
+              ? 'Season rule'
+              : 'Core ability',
       s: a.timing?.raw ?? 'Core rules',
       u: `/rules#${a.id.replace(':', '-')}`,
       x: a.effect,

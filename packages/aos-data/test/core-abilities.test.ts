@@ -38,8 +38,25 @@ describe('core abilities (hand-written)', () => {
     );
   });
 
+  it('has the 2026-27 season rules (fury and rage dice)', () => {
+    const season = data.abilities.filter((a) => a.group === 'season');
+    expect(season.map((a) => [a.ability.name, a.ability.timing?.raw])).toEqual([
+      ['Raising the Heat', 'Once Per Battle (Army), Deployment Phase'],
+      ['Simmering Rage', 'Once Per Turn (Army), Start of Battle Round'],
+      ['Eruption of Fury', 'Once Per Turn (Army), End of Any Turn'],
+      ['Fight Through the Pain', 'Passive'],
+    ]);
+    expect(byName.get('Eruption of Fury')!.ability.keywords).toEqual(['Attack', 'Fight']);
+    expect(data.notes.filter((n) => n.group === 'season').map((n) => n.name)).toContain(
+      'Rage dice',
+    );
+    expect(data.season.battlePacks).toEqual(['0151-9c5b-2f1e-32d4']);
+  });
+
   it('gives every command its cost and every ability a timing', () => {
     for (const { group, ability: a } of data.abilities) {
+      // Season rules follow the handbook's layout (a passive, no Declare on Raising the Heat).
+      if (group === 'season') continue;
       expect(a.timing?.phase ?? a.timing?.reaction, a.name).toBeTruthy();
       if (group === 'command') expect(a.cost, a.name).toMatch(/^\d$/);
       else expect(a.cost, a.name).toBeUndefined();

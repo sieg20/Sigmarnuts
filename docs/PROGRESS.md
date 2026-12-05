@@ -9,9 +9,10 @@ builder) is usable: the legality engine (`packages/roster`), its browser data, t
 screens (`/lists`), import/export (app-format text both ways, share links, backups, print) and
 moving units between regiments (drag or "Move to…") work; folders/tags are left.
 Phase 5 (play mode) slice 1 is built: `/play` (battle view + game tracker), see "Phase 5 play
-mode" below.**
+mode" below. The General's Handbook 2026-27 fury level / rage dice rules are on the rules page
+and tracked in play mode (session 7).**
 Drag-and-drop is committed and pushed (`62653ba`). Play mode slice 1 is committed and pushed
-(2026-12-05). CI / GitHub Pages runs since `3a02cf9` (passed) weren't checked (no `gh` CLI on
+(2026-12-05). Fury and rage dice (session 7) are committed and pushed. CI / GitHub Pages runs since `3a02cf9` (passed) weren't checked (no `gh` CLI on
 this machine). Nothing is half-finished.
 
 ### Try it
@@ -60,7 +61,7 @@ and dev mode unregisters a worker left over from an `npm start` run on the same 
   BattleScribe data generically (see "Phase 2 engine" below).
 - **List builder screens** (see "Phase 2 builder UI" below): My lists, New list, list editor.
 - **Play mode** (`/play`): see "Phase 5 play mode" below.
-- 100 tests pass, typecheck is clean (packages + web), Prettier is clean, production build passes
+- 104 tests pass, typecheck is clean (packages + web), Prettier is clean, production build passes
   (3,410 pages, including the `/data/*` JSON files).
 - Checked in the browser pane: home, Stormcast faction page, Gardus and Vanguard-Raptors
   warscrolls, tooltips (hover + tap), search, light theme at phone width, rules, RoR, manifestation.
@@ -219,23 +220,26 @@ Design: `docs/PLAY.md`. Everything is free; nothing is behind a paywall (user, 2
 
 ## Next steps
 
-0. **Play mode**: slice 2 (`docs/PLAY.md`):
+0. **Fury follow-ups**: Activate Place of Power (Ignite Fury) once checked against the book;
+   the importer didn't match "Fellwater Troggoths (Scourge of Aqshy)" / "Sunsteala Wheelas
+   (Scourge of Aqshy)" (check why); try a faction rage ability's buttons in the UI.
+1. **Play mode**: slice 2 (`docs/PLAY.md`):
    the opponent's list (their reactions in your turn), scoring both sides. Small slice 1
    follow-ups: try a list with tactic cards and a manifestation lore in the UI,
    try it on a real phone (Wake Lock, touch).
-1. Import/export follow-ups: check the text layout against a real export from the official app
+2. Import/export follow-ups: check the text layout against a real export from the official app
    (Auxiliary units, Regiments of Renown and weapon options weren't in the sample we had; the
    importer is lenient, but our export of those sections is a guess); New Recruit's own text
    formats aren't parsed specially (simple ones may work by name).
-2. Builder polish: folders/tags on My lists, change the battle pack of an existing list.
+3. Builder polish: folders/tags on My lists, change the battle pack of an existing list.
    Drag-and-drop with a real finger on a phone wasn't tried (the pane only sends mouse events;
    the code path is the same pointer events). Option details could also cover
    Slaves to Darkness marks/wargear and weapon loadouts (today: the unit's warscroll preview).
-3. More armies by hand: done for Big Waaagh!, Beasts of Chaos, Bonesplitterz, Throngankor
+4. More armies by hand: done for Big Waaagh!, Beasts of Chaos, Bonesplitterz, Throngankor
    Alliance (2026-12-04). Worth trying next: Slaves to Darkness (marks, wargear), Soulblight
    (Legions of Nagash imports), a Regiment of Renown in each, Auxiliary units, Gotrek.
    The "can't be taken here" message for a hidden pick is generic; it could say why.
-4. Rest of Phase 1: "Download everything for offline" button: precache all pages (or the army
+5. Rest of Phase 1: "Download everything for offline" button: precache all pages (or the army
    JSON + a client-rendered fallback) for use at events with no signal.
 
 ## Open questions / known issues
@@ -286,6 +290,29 @@ Design: `docs/PLAY.md`. Everything is free; nothing is behind a paywall (user, 2
   during research (stored only in that browser's local storage). Harmless; delete them if you like.
 
 ## Session log
+
+### 2026-12-05: Session 7 (fury and rage dice, GHB 2026-27)
+
+- The user pointed out the handbook's fury mechanic. Upstream has ~107 faction abilities that use
+  rage dice / fury level but not the rules themselves (DATA.md). Added them by hand from
+  Wahapedia's handbook page (user: identical to the printed book): Raising the Heat, Simmering
+  Rage, Eruption of Fury, Fight Through the Pain, plus notes on fury level and rage dice
+  (`core-abilities.ts`, group `season`; schema: `CoreAbility.group` + `season`, notes `group`).
+- Rules page: "Fury & Rage" section. Bold glossary terms get tooltips (`RichText`), so
+  **rage dice** / **fury level** in faction rules explain themselves. Search lists them as
+  "Season rule".
+- Play mode (GHB 2026-27 lists only): Fury / Rage / opponent fury steppers in the status bar;
+  Raising the Heat buttons (attacker/defender); rage dice = fury level at each round start;
+  "Use with N rage" buttons on Eruption of Fury, Fight Through the Pain (lowers fury) and faction
+  abilities that spend rage dice (`rageUseOf`), with the opponent's fury catching up when the
+  ability says so. All undoable.
+- Tests: 104 pass (season rules, rage cost parsing incl. an all-army check, fury/rage state).
+  Typecheck clean. Checked in the browser pane (dev, desktop + 375px): rules section and tooltip,
+  a GHB 2026-27 Gloomspite game: defender → fury 2/1, round 1 → 2 rage, Eruption with 2 rage →
+  0 and Used, undo, Fight Through the Pain with 2 → fury 0. Not checked in the UI: a faction
+  ability's rage button (the importer dropped the "(Scourge of Aqshy)" units I tried; parsing is
+  covered by tests).
+- Not done: Activate Place of Power / Ignite Fury (not checked against the handbook).
 
 ### 2026-12-05: Session 6 (play mode: warscrolls and Move)
 

@@ -23,11 +23,13 @@ import {
   canUse,
   coveredBy,
   friendlyNeeds,
+  rageUseOf,
   reactionSlots,
   shownIn,
   type PlayIndex,
 } from '../src/lib/play/abilities';
 import { isUsed, nextStep, replay, roundCp, total } from '../src/lib/play/game';
+import type { Ability } from '@aos/aos-data/schema';
 import { snapshotList } from '../src/lib/play/snapshot';
 import type { GameEvent, GameSetup, ListSnapshot, NewEvent } from '../src/lib/play/types';
 
@@ -127,7 +129,7 @@ describe.skipIf(!hasData)('play mode (generated data)', () => {
     expect(p.missing).toEqual([]);
     expect(p.tactics).toHaveLength(2);
     const titles = p.sections.map((s) => s.title);
-    expect(titles.slice(0, 2)).toEqual(['Core rules', 'Battle traits']);
+    expect(titles.slice(0, 3)).toEqual(['Core rules', 'Fury and rage dice', 'Battle traits']);
     expect(p.sections.find((s) => s.subtitle === 'Battle Formation')).toBeDefined();
     expect(p.sections.find((s) => s.subtitle === 'Manifestation Lore')).toBeDefined();
     expect(p.sections.filter((s) => s.kind === 'manifestation').length).toBeGreaterThan(0);
@@ -259,6 +261,73 @@ describe.skipIf(!hasData)('play mode (generated data)', () => {
     expect([...distinct].length).toBeLessThan(5);
   });
 
+  it('adds the fury rules in the 2026-27 battle pack and reads rage dice costs', () => {
+    const list = stormcast();
+    const p = playIndex(list);
+    expect(p.fury).toBe(true);
+    const season = p.sections.find((s) => s.id === 'season')!;
+    expect(season.abilities.map((a) => a.ability.name)).toEqual([
+      'Raising the Heat',
+      'Simmering Rage',
+      'Eruption of Fury',
+      'Fight Through the Pain',
+    ]);
+    const [heat, simmer, eruption, pain] = season.abilities;
+    expect(heat!.special).toBe('heat');
+    expect(simmer!.special).toBe('simmer');
+    expect(eruption!.slots).toEqual([{ phase: 'endOfTurn', player: 'any' }]);
+    expect(eruption!.rage).toEqual({ min: 1, max: 3, bump: false });
+    expect(pain).toMatchObject({ special: 'pain', passive: true });
+    // Core rules don't repeat them, and an older battle pack has none of it.
+    expect(p.sections.find((s) => s.id === 'core')!.abilities.some((a) => a.special)).toBe(false);
+    const old = playIndex({ ...list, battlePackId: index.battlePacks[0]!.id });
+    expect(old.fury).toBe(false);
+    expect(old.sections.some((s) => s.id === 'season')).toBe(false);
+
+    const ab = (effect: string) => ({ effect }) as Ability;
+    const lower = "If your opponent's **fury level** is lower than yours, they must increase";
+    expect(rageUseOf(ab(`Spend 1 **rage dice**. ${lower}`))).toEqual({
+      min: 1,
+      max: 1,
+      bump: true,
+    });
+    expect(rageUseOf(ab('You can spend 1 **rage dice**. If you do:'))).toMatchObject({
+      min: 0,
+      max: 1,
+    });
+    expect(rageUseOf(ab('Then, you can spend up to 3 rage dice. If you do:'))).toMatchObject({
+      min: 0,
+      max: 3,
+    });
+    expect(rageUseOf(ab('Spend any number of rage dice.'))?.max).toBe(Infinity);
+    expect(rageUseOf(ab('Spend 1 **rage dice** for each target.'))).toMatchObject({
+      min: 1,
+      max: Infinity,
+    });
+    expect(
+      rageUseOf(ab('If this unit used a Fight ability this turn, spend 1 rage dice.'))?.min,
+    ).toBe(1);
+    // Not costs: someone else's rage dice, or a condition on another ability.
+    expect(rageUseOf(ab('Your opponent cannot spend rage dice as part of it.'))).toBeUndefined();
+    expect(
+      rageUseOf(ab("If you spend rage dice as part of the 'Fight Through the Pain' ability")),
+    ).toBeUndefined();
+    expect(rageUseOf(ab('Each time your opponent spends any rage dice'))).toBeUndefined();
+    expect(
+      rageUseOf(ab("Each time it uses 'Eruption of Fury', if you spend 1 rage dice as part of it")),
+    ).toBeUndefined();
+  });
+
+  it('finds a rage dice cost on faction abilities in every army that has them', () => {
+    let costs = 0;
+    for (const a of armies.values())
+      for (const x of [...a.units.flatMap((u) => u.abilities), ...a.battleTraits])
+        if (/^\s*(you can |then, you can )?spend \S+ \*{0,2}rage dice/i.test(x.effect ?? ''))
+          if (rageUseOf(x)) costs++;
+          else throw new Error(`no cost read from ${a.name}: ${x.name}`);
+    expect(costs).toBeGreaterThan(20);
+  });
+
   describe('game state', () => {
     const setup = { list: {} as ListSnapshot, opponentName: '', extraCp: false } as GameSetup;
     const play = (events: NewEvent[]) =>
@@ -286,6 +355,38 @@ describe.skipIf(!hasData)('play mode (generated data)', () => {
       expect(play([{ t: 'round', first: 'opponent', underdog: null }, ...next(20)]).phase).toBe(
         'endOfTurn',
       );
+    });
+
+    it('tracks fury levels and rage dice', () => {
+      const heat: NewEvent = { t: 'use', key: 'army:heat', setFury: { me: 2, opponent: 1 } };
+      let s = play([heat]);
+      expect(s.fury).toEqual({ me: 2, opponent: 1 });
+      expect(s.rage).toBe(0);
+      // Simmering Rage: rage dice equal to your fury level each round; unspent ones are lost.
+      s = play([heat, { t: 'round', first: 'me', underdog: null }]);
+      expect(s.rage).toBe(2);
+      s = play([
+        heat,
+        { t: 'round', first: 'me', underdog: null },
+        { t: 'use', key: 'army:x', rage: 1, fury: { opponent: 1 } },
+        { t: 'fury', side: 'me', delta: 9 },
+        { t: 'rage', delta: 1 },
+      ]);
+      expect(s.rage).toBe(2);
+      expect(s.fury).toEqual({ me: 7, opponent: 2 });
+      // Fight Through the Pain lowers your fury level, not below 0.
+      s = play([heat, { t: 'use', key: 'pain', rage: 3, fury: { me: -3 } }]);
+      expect(s.fury.me).toBe(0);
+      expect(s.rage).toBe(0);
+      s = play([
+        heat,
+        { t: 'fury', side: 'me', delta: 3 },
+        ...[1, 2].flatMap(() => [
+          { t: 'round', first: 'me', underdog: null } as NewEvent,
+          ...next(14),
+        ]),
+      ]);
+      expect(s.rage).toBe(5);
     });
 
     it('gives command points per round, spends them and loses the rest', () => {

@@ -109,6 +109,20 @@ text), Legends units, and special characters (Gotrek, the Shadow Queen, Lorai).
   Counter-charge, Covering Fire, At the Double, Power Through...). They are written by hand in
   `src/core-abilities.ts` (paraphrased, not copied) and merged into `core.json`.
 - Upstream "Used By" on reaction abilities is parsed into `Ability.usedBy`.
+- **Fury and rage dice (General's Handbook 2026-27 season rules) are not in the data either.**
+  The `.gst` never mentions fury level, rage dice, Raising the Heat, Simmering Rage, Eruption of
+  Fury or Fight Through the Pain (checked at `57a757a`, the latest upstream commit on
+  2026-12-05), yet ~107 faction abilities in ~50 army files spend rage dice or read the fury
+  level. The four season abilities and the fury/rage rules are written by hand in
+  `src/core-abilities.ts` (group `season`, `SEASON.battlePacks` = the GHB 2026-27 force id),
+  following the handbook as given on Wahapedia (the user checked it against the printed book).
+  Faction texts phrase costs as "Spend 1 rage dice." (mandatory), "You can spend 1 rage dice. If
+  you do:" (optional), "spend up to 3", "Spend any number of", "Spend 1 rage dice for each
+  target"; most add "If your opponent's fury level is lower than yours, they must increase their
+  fury level by 1, to a maximum of 7" (a faction-text rule, not a handbook one). Many also say
+  "rage dice" un-bolded (Ironjawz, Kruleboyz, Flesh-eater Courts).
+- Not written yet: Activate Place of Power (Ignite Fury: gain 2 rage dice, +2 fury level) is a
+  `.gst` shared profile (see Keyword abilities above) and wasn't checked against the handbook.
 
 ## Regiments of Renown
 

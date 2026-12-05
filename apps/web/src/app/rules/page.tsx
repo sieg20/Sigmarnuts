@@ -46,6 +46,7 @@ export default function RulesPage() {
   const manifestationSlug = new Map(core.manifestations.map((m) => [m.name, m.slug]));
   const nav = [
     ['core-abilities', 'Core Abilities'],
+    ['fury', 'Fury & Rage'],
     ['glossary', 'Glossary'],
     ['keyword-abilities', 'Keyword Abilities'],
     ['battle-tactics', 'Battle Tactics'],
@@ -108,15 +109,46 @@ export default function RulesPage() {
         ))}
         <h3 className="mb-3 font-display text-xl font-bold">How they work</h3>
         <dl className="grid gap-3 md:grid-cols-2">
-          {core.coreAbilities.notes.map((n) => (
-            <div key={n.name} className="rounded-lg border border-border bg-surface p-3 text-sm">
-              <dt className="mb-1 font-display text-base font-bold">{n.name}</dt>
-              <dd className="leading-relaxed">
-                <RichText text={n.text} />
-              </dd>
-            </div>
-          ))}
+          {core.coreAbilities.notes
+            .filter((n) => n.group !== 'season')
+            .map((n) => (
+              <div key={n.name} className="rounded-lg border border-border bg-surface p-3 text-sm">
+                <dt className="mb-1 font-display text-base font-bold">{n.name}</dt>
+                <dd className="leading-relaxed">
+                  <RichText text={n.text} />
+                </dd>
+              </div>
+            ))}
         </dl>
+      </Section>
+
+      <Section id="fury" title="Fury and Rage Dice">
+        <p className="mb-4 max-w-3xl text-sm text-muted">
+          Season rules of the {core.coreAbilities.season.name} battle pack: both players can use
+          these abilities in that battle pack only. Summarised in our own words; check the handbook
+          for exact wording.
+        </p>
+        <dl className="mb-6 grid gap-3 md:grid-cols-2">
+          {core.coreAbilities.notes
+            .filter((n) => n.group === 'season')
+            .map((n) => (
+              <div key={n.name} className="rounded-lg border border-border bg-surface p-3 text-sm">
+                <dt className="mb-1 font-display text-base font-bold">{n.name}</dt>
+                <dd className="leading-relaxed">
+                  <RichText text={n.text} />
+                </dd>
+              </div>
+            ))}
+        </dl>
+        <div className="grid gap-3 md:grid-cols-2">
+          {core.coreAbilities.abilities
+            .filter((a) => a.group === 'season')
+            .map((a) => (
+              <div key={a.ability.id} id={a.ability.id.replace(':', '-')} className="scroll-mt-28">
+                <AbilityCard ability={a.ability} note={a.note} />
+              </div>
+            ))}
+        </div>
       </Section>
 
       <Section id="glossary" title="Glossary">

@@ -12,6 +12,15 @@ import { parseTiming } from './timing.ts';
 
 export const SOURCE = "Core Rules, with the General's Handbook 2026-27 Commands and Magic rules";
 
+/**
+ * The season rules (fury level and rage dice) of the General's Handbook 2026-27 battle pack, by
+ * its upstream id. Checked against the handbook on 2026-12-05.
+ */
+export const SEASON = {
+  name: "General's Handbook 2026-27",
+  battlePacks: ['0151-9c5b-2f1e-32d4'],
+};
+
 const kw = (k: string) => `**^^${k}^^**`;
 
 interface Def {
@@ -198,6 +207,45 @@ const DEFS: Def[] = [
     keywords: ['Move'],
   },
 
+  // -- Season rules: fury and rage dice (General's Handbook 2026-27 battle pack) ---------------
+  {
+    name: 'Raising the Heat',
+    group: 'season',
+    timing: 'Once Per Battle (Army), Deployment Phase',
+    color: 'Gray',
+    effect: 'The attacker sets their **fury level** to 1. The defender sets theirs to 2.',
+  },
+  {
+    name: 'Simmering Rage',
+    group: 'season',
+    timing: 'Once Per Turn (Army), Start of Battle Round',
+    color: 'Gray',
+    declare: 'You must use this ability.',
+    effect: 'Gain **rage dice** equal to your current **fury level**.',
+    note: 'Rage dice you haven’t spent are lost at the end of the battle round.',
+  },
+  {
+    name: 'Eruption of Fury',
+    group: 'season',
+    timing: 'Once Per Turn (Army), End of Any Turn',
+    color: 'Red',
+    declare: 'Pick a friendly unit, then an enemy unit in combat with it as the target.',
+    effect:
+      'Choose one of the friendly unit’s melee weapons and spend up to 3 **rage dice**. Make 1 combat attack with that weapon against the target for each rage dice spent. These attacks can’t score critical hits. Instead, each unmodified hit roll of 6 also inflicts D3 mortal damage on every enemy unit in combat with the friendly unit, and makes your opponent increase their **fury level** by 1 (up to 7). For each unmodified hit roll of 1, the friendly unit suffers D3 mortal damage once the damage sequence is over; no ward rolls can be made against it.',
+    keywords: ['Attack', 'Fight'],
+    note: 'The rage dice are the attacks: the weapon’s Attacks characteristic doesn’t count, so 3 rage dice is exactly 3 attacks. Strike-first and Strike-last don’t affect it. Reactions to it can’t make a unit use a Fight ability outside the combat phase. Manifestations and faction terrain can’t use it, and can only be its target if they have a Move characteristic.',
+  },
+  {
+    name: 'Fight Through the Pain',
+    group: 'season',
+    kind: 'passive',
+    timing: 'Passive',
+    color: 'Green',
+    effect:
+      'Before damage is allocated to a friendly unit, you can spend any number of **rage dice**, all at once. For each one, lower your **fury level** by 1 (not below 0) and roll a dice: on a 3+, remove 1 damage point from that unit’s damage pool.',
+    note: 'Manifestations and faction terrain can’t benefit from it.',
+  },
+
   // -- Magic and prayers ------------------------------------------------------------------------
   {
     name: 'Unbind',
@@ -257,6 +305,21 @@ const NOTES: CoreAbilities['notes'] = [
     name: 'Chanting prayers',
     text: `Prayers use a chanting roll of D6. An unmodified 1 fails and the ${kw('Priest')} loses D3 ritual points. Otherwise choose: bank the roll as ritual points, or add the ${kw('Priest')}’s ritual points to the roll; if the total equals or beats the chanting value the prayer is answered and its ritual points reset to 0. A ${kw('Priest')}’s power level is how many prayers it can use each phase, and only one friendly ${kw('Priest')} can chant a given prayer each turn unless it is **Unlimited**.`,
   },
+  {
+    name: 'Fury level',
+    group: 'season',
+    text: 'Each player has a fury level from 0 to 7. It is set during deployment by **Raising the Heat** (attacker 1, defender 2), goes up when your opponent rolls 6s to hit with **Eruption of Fury** or an ability says so, and goes down when you **Fight Through the Pain**. Many faction abilities get stronger the higher it is.',
+  },
+  {
+    name: 'Rage dice',
+    group: 'season',
+    text: 'At the start of each battle round you gain rage dice equal to your **fury level** (**Simmering Rage**). Spend them on **Eruption of Fury**, **Fight Through the Pain** or faction abilities that ask for them. Rage dice you haven’t spent are lost at the end of the battle round.',
+  },
+  {
+    name: 'Spending rage dice in faction abilities',
+    group: 'season',
+    text: 'Most faction abilities that spend rage dice add: if your opponent’s **fury level** is lower than yours, they must increase it by 1 (up to 7).',
+  },
 ];
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -265,6 +328,7 @@ export function coreAbilities(): CoreAbilities {
   return {
     source: SOURCE,
     notes: NOTES,
+    season: SEASON,
     abilities: DEFS.map((d) => ({
       group: d.group,
       note: d.note,
@@ -272,7 +336,8 @@ export function coreAbilities(): CoreAbilities {
         id: `core:${slug(d.name)}`,
         name: d.name,
         kind: d.kind ?? (d.cost !== undefined ? 'command' : 'activated'),
-        profileType: d.cost !== undefined ? 'Command' : 'Core ability',
+        profileType:
+          d.cost !== undefined ? 'Command' : d.group === 'season' ? 'Season rule' : 'Core ability',
         color: d.color,
         timing: parseTiming(d.timing),
         declare: d.declare,
