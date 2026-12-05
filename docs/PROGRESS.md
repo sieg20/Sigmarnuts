@@ -10,7 +10,7 @@ screens (`/lists`), import/export (app-format text both ways, share links, backu
 moving units between regiments (drag or "Move to…") work; folders/tags are left.
 Phase 5 (play mode) slice 1 is built: `/play` (battle view + game tracker), see "Phase 5 play
 mode" below. Slice 2a (swapping lists: QR code, share menu, the opponent's list kept in a game)
-is built (session 9), uncommitted. The General's Handbook 2026-27 fury level / rage dice rules are on the rules page
+is built (session 9), committed and pushed (`926639b`). The General's Handbook 2026-27 fury level / rage dice rules are on the rules page
 and tracked in play mode (session 7).**
 Drag-and-drop is committed and pushed (`62653ba`). Play mode slice 1 is committed and pushed
 (2026-12-05). Fury and rage dice (session 7) and Ignite Fury + reactions by phase (session 8) are committed and pushed. CI / GitHub Pages runs since `3a02cf9` (passed) weren't checked (no `gh` CLI on
