@@ -66,10 +66,13 @@ export function getGlossary(): Glossary {
   // Season rules ("fury level", "rage dice"): bold in faction rules text.
   for (const n of core.coreAbilities.notes)
     if (n.group === 'season') entries[n.name.toLowerCase()] ??= { name: n.name, text: n.text };
-  // Core abilities, so ^^Run^^ or ^^Fight^^ in rules text explains itself.
-  for (const { ability: a } of core.coreAbilities.abilities) {
+  // Core abilities, so ^^Run^^ or ^^Fight^^ in rules text explains itself. The current season's
+  // version wins over an older one in the upstream data (Activate Place of Power).
+  for (const { group, ability: a } of core.coreAbilities.abilities) {
     const who = a.declare ?? a.usedBy;
-    entries[a.name.toLowerCase()] ??= {
+    const key = a.name.toLowerCase();
+    if (group === 'season') delete entries[key];
+    entries[key] ??= {
       name: a.cost ? `${a.name} (${a.cost} CP)` : a.name,
       text: `${
         who

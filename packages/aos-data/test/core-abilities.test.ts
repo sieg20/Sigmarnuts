@@ -44,6 +44,7 @@ describe('core abilities (hand-written)', () => {
       ['Raising the Heat', 'Once Per Battle (Army), Deployment Phase'],
       ['Simmering Rage', 'Once Per Turn (Army), Start of Battle Round'],
       ['Eruption of Fury', 'Once Per Turn (Army), End of Any Turn'],
+      ['Activate Place of Power', 'Once Per Turn (Army), Start of Any Turn'],
       ['Fight Through the Pain', 'Passive'],
     ]);
     expect(byName.get('Eruption of Fury')!.ability.keywords).toEqual(['Attack', 'Fight']);

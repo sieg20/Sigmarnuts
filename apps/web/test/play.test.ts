@@ -270,9 +270,13 @@ describe.skipIf(!hasData)('play mode (generated data)', () => {
       'Raising the Heat',
       'Simmering Rage',
       'Eruption of Fury',
+      'Activate Place of Power',
       'Fight Through the Pain',
     ]);
-    const [heat, simmer, eruption, pain] = season.abilities;
+    const [heat, simmer, eruption, place, pain] = season.abilities;
+    expect(place).toMatchObject({ special: 'place', limit: 'oncePerTurn' });
+    expect(place!.slots).toEqual([{ phase: 'startOfTurn', player: 'any' }]);
+    expect(place!.needs).toEqual([['Hero']]);
     expect(heat!.special).toBe('heat');
     expect(simmer!.special).toBe('simmer');
     expect(eruption!.slots).toEqual([{ phase: 'endOfTurn', player: 'any' }]);
@@ -387,6 +391,10 @@ describe.skipIf(!hasData)('play mode (generated data)', () => {
         ]),
       ]);
       expect(s.rage).toBe(5);
+      // Ignite Fury: 2 rage dice and 2 fury levels (up to 7).
+      s = play([heat, { t: 'use', key: 'place', gain: 2, fury: { me: 2 } }]);
+      expect(s.rage).toBe(2);
+      expect(s.fury.me).toBe(4);
     });
 
     it('gives command points per round, spends them and loses the rest', () => {

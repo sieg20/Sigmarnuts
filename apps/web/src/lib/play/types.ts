@@ -73,6 +73,8 @@ export type GameEvent = { at: number } & (
       cost?: number;
       /** Rage dice spent. */
       rage?: number;
+      /** Rage dice gained (Ignite Fury). */
+      gain?: number;
       /** Fury level changes it caused (an opponent catching up, Fight Through the Pain). */
       fury?: Partial<Record<Side, number>>;
       /** Fury levels it set (Raising the Heat). */

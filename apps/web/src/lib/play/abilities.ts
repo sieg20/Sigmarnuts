@@ -42,7 +42,7 @@ export interface PlayAbility {
   /** Rage dice it spends (General's Handbook 2026-27 battle pack only). */
   rage?: RageUse;
   /** Season rules the game screen handles itself. */
-  special?: 'heat' | 'simmer' | 'pain';
+  special?: 'heat' | 'simmer' | 'pain' | 'place';
   /**
    * The friendly unit it needs, from its Declare (or Used By): any one of these keyword sets
    * ("a friendly WIZARD or PRIEST" -> [["WIZARD"], ["PRIEST"]]). Absent: anyone can use it.
@@ -269,6 +269,7 @@ const SPECIAL: Record<string, PlayAbility['special']> = {
   'core:raising-the-heat': 'heat',
   'core:simmering-rage': 'simmer',
   'core:fight-through-the-pain': 'pain',
+  'core:activate-place-of-power': 'place',
 };
 
 export function buildPlayIndex(list: ListSnapshot, armies: Army[], core: Core): PlayIndex {

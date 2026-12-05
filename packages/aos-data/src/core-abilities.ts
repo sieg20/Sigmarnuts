@@ -236,6 +236,19 @@ const DEFS: Def[] = [
     note: 'The rage dice are the attacks: the weapon’s Attacks characteristic doesn’t count, so 3 rage dice is exactly 3 attacks. Strike-first and Strike-last don’t affect it. Reactions to it can’t make a unit use a Fight ability outside the combat phase. Manifestations and faction terrain can’t use it, and can only be its target if they have a Move characteristic.',
   },
   {
+    name: 'Activate Place of Power',
+    group: 'season',
+    timing: 'Once Per Turn (Army), Start of Any Turn',
+    color: 'Black',
+    declare: `Pick a friendly ${kw('Hero')} within 3" of any **Place of Power** to use this ability.`,
+    effect: `Roll a dice. On a 1, that ${kw('Hero')} suffers D3 mortal damage. On a 2+, choose 1 effect:
+• **Ignite Fury:** Gain 2 **rage dice**, then increase your **fury level** by 2 (up to 7).
+• **Channel Wrath:** If that ${kw('Hero')} is a ${kw('Wizard')} or ${kw('Priest')}, add 1 to its casting or chanting rolls for the rest of the turn.
+• **Dizzying Rage:** For the rest of the turn, if that ${kw('Hero')} is not a ${kw('Wizard')} or ${kw('Priest')}, it can use the ‘Unbind’ or ‘Banish Manifestation’ ability as if it had ${kw('Wizard (1)')}.`,
+    keywords: ['Core'],
+    note: 'The 2026-27 version, from the Terrain 2026-27 rules the battle pack uses. Places of Power are terrain features (a Realmgate, Cleansing Aqualith, Nexus Syphon…) agreed before the battle.',
+  },
+  {
     name: 'Fight Through the Pain',
     group: 'season',
     kind: 'passive',

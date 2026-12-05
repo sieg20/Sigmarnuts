@@ -12,7 +12,7 @@ Phase 5 (play mode) slice 1 is built: `/play` (battle view + game tracker), see 
 mode" below. The General's Handbook 2026-27 fury level / rage dice rules are on the rules page
 and tracked in play mode (session 7).**
 Drag-and-drop is committed and pushed (`62653ba`). Play mode slice 1 is committed and pushed
-(2026-12-05). Fury and rage dice (session 7) are committed and pushed. CI / GitHub Pages runs since `3a02cf9` (passed) weren't checked (no `gh` CLI on
+(2026-12-05). Fury and rage dice (session 7) and Ignite Fury + reactions by phase (session 8) are committed and pushed. CI / GitHub Pages runs since `3a02cf9` (passed) weren't checked (no `gh` CLI on
 this machine). Nothing is half-finished.
 
 ### Try it
@@ -220,8 +220,9 @@ Design: `docs/PLAY.md`. Everything is free; nothing is behind a paywall (user, 2
 
 ## Next steps
 
-0. **Fury follow-ups**: Activate Place of Power (Ignite Fury) once checked against the book;
-   the importer didn't match "Fellwater Troggoths (Scourge of Aqshy)" / "Sunsteala Wheelas
+0. **Fury follow-ups**: Eruption of Fury is an Attack/Fight ability at the end of a turn, so
+   reactions to Attack/Fight abilities (All-out Attack/Defence...) could also be offered then
+   (not done: it would add them to every end of turn); the importer didn't match "Fellwater Troggoths (Scourge of Aqshy)" / "Sunsteala Wheelas
    (Scourge of Aqshy)" (check why); try a faction rage ability's buttons in the UI.
 1. **Play mode**: slice 2 (`docs/PLAY.md`):
    the opponent's list (their reactions in your turn), scoring both sides. Small slice 1
@@ -290,6 +291,20 @@ Design: `docs/PLAY.md`. Everything is free; nothing is behind a paywall (user, 2
   during research (stored only in that browser's local storage). Harmless; delete them if you like.
 
 ## Session log
+
+### 2026-12-05: Session 8 (Ignite Fury, reactions by phase)
+
+- Activate Place of Power (2026-27 version, with Ignite Fury) added to the season rules (the
+  upstream copies are the older Ghyran versions; DATA.md). Play mode: "Ignite Fury" (+2 rage
+  dice, +2 fury) and "Other / rolled 1" buttons, once per turn (army), needs a Hero.
+- The user saw All-out Attack/Defence in the charge phase. Their phase slots were right
+  (shooting/combat); the "Reactions & any time" tab listed every reaction of the game whatever
+  the phase. It now lists only this phase's reactions (plus ones whose trigger we can't place,
+  and "any time" abilities), with a "Show reactions for every phase" checkbox.
+- Tests: 104 pass, typecheck clean. Checked in the browser pane: Ignite Fury 0/0 → 2/2 and Used;
+  opponent's charge phase Reactions tab is empty, the checkbox shows All-out, combat shows them.
+- Seen once, not reproduced: 5 "Next" steps in a game were missing after the dev server was
+  restarted (saves worked on every try afterwards, including a reload).
 
 ### 2026-12-05: Session 7 (fury and rage dice, GHB 2026-27)
 

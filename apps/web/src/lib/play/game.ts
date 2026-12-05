@@ -135,7 +135,7 @@ function apply(setup: GameSetup, s: GameState, e: GameEvent): GameState {
         ...s,
         used,
         cp: Math.max(0, s.cp - (e.cost ?? 0)),
-        rage: Math.max(0, s.rage - (e.rage ?? 0)),
+        rage: Math.max(0, s.rage - (e.rage ?? 0) + (e.gain ?? 0)),
         fury,
       };
     }

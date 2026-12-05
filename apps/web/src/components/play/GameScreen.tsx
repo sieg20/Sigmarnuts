@@ -135,6 +135,7 @@ function Game({ saved, index }: { saved: SavedGame; index: PlayIndex }) {
   const [saveError, setSaveError] = useState(false);
   const [showCore, setShowCore] = useState(true);
   const [viewing, setViewing] = useState<PlaySection | null>(null);
+  const [allReactions, setAllReactions] = useState(false);
   useWakeLock();
 
   useEffect(() => {
@@ -214,7 +215,12 @@ function Game({ saved, index }: { saved: SavedGame; index: PlayIndex }) {
   ];
 
   const now = pick((a) => shownIn(a, phase, mine));
-  const reactions = pick((a) => !a.passive && (a.reaction || !a.slots.length));
+  // Reactions of this phase (and ones whose trigger we can't place), plus "any time" abilities.
+  const reactions = pick(
+    (a) =>
+      !a.passive &&
+      (a.reaction ? allReactions || !a.slots.length || shownIn(a, phase, mine) : !a.slots.length),
+  );
   const passives = pick((a) => a.passive);
   const opp = setup.opponentName || 'Opponent';
 
@@ -314,14 +320,25 @@ function Game({ saved, index }: { saved: SavedGame; index: PlayIndex }) {
           </>
         )}
         {tab === 'reactions' && (
-          <SectionList
-            groups={reactions}
-            state={state}
-            dispatch={dispatch}
-            usable
-            onView={setViewing}
-            empty="No reactions."
-          />
+          <>
+            <label className="flex items-center gap-2 text-sm text-muted">
+              <input
+                type="checkbox"
+                checked={allReactions}
+                onChange={(e) => setAllReactions(e.target.checked)}
+                className="h-5 w-5 accent-[var(--accent)]"
+              />
+              Show reactions for every phase, not just the {PHASE_LABEL[phase].toLowerCase()}
+            </label>
+            <SectionList
+              groups={reactions}
+              state={state}
+              dispatch={dispatch}
+              usable
+              onView={setViewing}
+              empty="No reactions or any-time abilities in this phase."
+            />
+          </>
         )}
         {tab === 'passives' && (
           <SectionList
@@ -820,7 +837,31 @@ function PlayCard({
   };
 
   let buttons: ReactNode = null;
-  if (a.special === 'simmer') {
+  if (a.special === 'place') {
+    buttons = used ? (
+      <span className={btn(false)}>Used</span>
+    ) : (
+      <span className="flex flex-wrap justify-end gap-1.5">
+        <button
+          type="button"
+          onClick={() =>
+            dispatch({
+              t: 'use',
+              key: a.usageKey,
+              gain: 2,
+              ...(state.fury.me < MAX_FURY ? { fury: { me: 2 } } : {}),
+            })
+          }
+          className={btn(true)}
+        >
+          Ignite Fury
+        </button>
+        <button type="button" onClick={() => use()} className={btn(true)}>
+          Other / rolled 1
+        </button>
+      </span>
+    );
+  } else if (a.special === 'simmer') {
     buttons = <span className="text-xs text-muted">Done for you at the start of each round</span>;
   } else if (a.special === 'heat') {
     buttons = used ? (
