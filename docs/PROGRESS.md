@@ -329,6 +329,15 @@ Design: `docs/PLAY.md`. Everything is free; nothing is behind a paywall (user, 2
 
 ## Session log
 
+### 2026-12-06: Session 11 (play mode header on phones)
+
+- The play screen's tab bar (Now, Reactions & any time, Passives, Units, Opponent, Score) now sits inside
+  the sticky header (`StatusBar` takes it as `children`), so it stays on screen while scrolling.
+- The fury row is one line: Fury, Rage and the opponent's fury as three equal columns, label above
+  each counter, so a long opponent name truncates instead of wrapping onto a second line.
+- Rebased onto session 10 (the Opponent tab moved into the sticky header too).
+- Checked at 375px in the preview. Committed and pushed.
+
 ### 2026-12-05: Session 10 (Opponent tab, both sides' battle tactics)
 
 - The user asked for steps 3–4 (their army in play mode, their abilities by phase, scoring both

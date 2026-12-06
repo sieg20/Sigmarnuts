@@ -272,7 +272,52 @@ function Game({ ctx, saved, index }: { ctx: BuilderContext; saved: SavedGame; in
           setTab('now');
         }}
         dispatch={dispatch}
-      />
+      >
+        <nav className="-mx-1 mt-1 flex gap-1 overflow-x-auto px-1 text-sm" role="tablist">
+          {(
+            [
+              ['now', peek ? `${SHORT[phase]} (peek)` : 'Now'],
+              ['reactions', 'Reactions & any time'],
+              ['passives', 'Passives'],
+              ['units', 'Units'],
+              ...(setup.opponentList
+                ? [
+                    [
+                      'opponent',
+                      <>
+                        {opp}
+                        {theirCount > 0 && (
+                          <span
+                            className="ml-1.5 rounded-full bg-surface-2 px-1.5 py-0.5 text-xs tabular-nums text-muted"
+                            title={`${theirCount} of their abilities in this phase`}
+                          >
+                            {theirCount}
+                          </span>
+                        )}
+                      </>,
+                    ] as [Tab, ReactNode],
+                  ]
+                : []),
+              ['score', 'Score'],
+            ] as [Tab, ReactNode][]
+          ).map(([t, label]) => (
+            <button
+              key={t}
+              type="button"
+              role="tab"
+              aria-selected={tab === t}
+              onClick={() => setTab(t)}
+              className={`shrink-0 border-b-2 px-3 py-2 font-semibold ${
+                tab === t
+                  ? 'border-accent text-text'
+                  : 'border-transparent text-muted hover:text-text'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+      </StatusBar>
 
       {saveError && (
         <p className="mt-3 text-sm text-[var(--tone-red)]">
@@ -284,54 +329,6 @@ function Game({ ctx, saved, index }: { ctx: BuilderContext; saved: SavedGame; in
           No warscroll found for: {index.missing.join(', ')}.
         </p>
       )}
-
-      <nav
-        className="mt-3 flex gap-1 overflow-x-auto border-b border-border text-sm"
-        role="tablist"
-      >
-        {(
-          [
-            ['now', peek ? `${SHORT[phase]} (peek)` : 'Now'],
-            ['reactions', 'Reactions & any time'],
-            ['passives', 'Passives'],
-            ['units', 'Units'],
-            ...(setup.opponentList
-              ? [
-                  [
-                    'opponent',
-                    <>
-                      {opp}
-                      {theirCount > 0 && (
-                        <span
-                          className="ml-1.5 rounded-full bg-surface-2 px-1.5 py-0.5 text-xs tabular-nums text-muted"
-                          title={`${theirCount} of their abilities in this phase`}
-                        >
-                          {theirCount}
-                        </span>
-                      )}
-                    </>,
-                  ] as [Tab, ReactNode],
-                ]
-              : []),
-            ['score', 'Score'],
-          ] as [Tab, ReactNode][]
-        ).map(([t, label]) => (
-          <button
-            key={t}
-            type="button"
-            role="tab"
-            aria-selected={tab === t}
-            onClick={() => setTab(t)}
-            className={`shrink-0 border-b-2 px-3 py-2 font-semibold ${
-              tab === t
-                ? 'border-accent text-text'
-                : 'border-transparent text-muted hover:text-text'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
 
       <div className="mt-4 space-y-6">
         {tab === 'now' && (
@@ -511,6 +508,7 @@ function StatusBar({
   peeking,
   setPeek,
   dispatch,
+  children,
 }: {
   state: GameState;
   setup: GameSetup;
@@ -520,6 +518,8 @@ function StatusBar({
   peeking: boolean;
   setPeek: (p: Phase) => void;
   dispatch: (e: NewEvent) => void;
+  /** The tab bar, kept in the sticky header so it stays reachable while scrolling. */
+  children?: ReactNode;
 }) {
   const opp = setup.opponentName || 'Opponent';
   const whose =
@@ -534,7 +534,7 @@ function StatusBar({
   }, [state.phase]);
 
   return (
-    <div className="sticky top-14 z-30 -mx-4 border-b border-border bg-bg/95 px-4 pb-2 pt-2 backdrop-blur">
+    <div className="sticky top-14 z-30 -mx-4 border-b border-border bg-bg/95 px-4 pt-2 backdrop-blur">
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <div className="truncate text-xs text-muted">
@@ -578,7 +578,7 @@ function StatusBar({
         </div>
       </div>
       {fury && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="mt-1.5 grid grid-cols-3 gap-2">
           <Stepper
             label="Fury"
             title="Your fury level"
@@ -634,6 +634,7 @@ function StatusBar({
           );
         })}
       </div>
+      {children}
     </div>
   );
 }
@@ -656,11 +657,13 @@ function Stepper({
   change: (delta: number) => void;
   tone?: string;
 }) {
-  const b = 'h-8 w-7 text-base text-muted hover:text-text disabled:opacity-40';
+  const b = 'h-8 w-8 text-base text-muted hover:text-text disabled:opacity-40';
   return (
-    <div className="flex min-w-0 items-center gap-1" title={title}>
-      <span className={`truncate text-xs font-semibold ${tone || 'text-muted'}`}>{label}</span>
-      <div className="flex shrink-0 items-center rounded-md border border-border bg-surface">
+    <div className="min-w-0" title={title}>
+      <div className={`truncate text-[11px] font-semibold leading-4 ${tone || 'text-muted'}`}>
+        {label}
+      </div>
+      <div className="flex items-center justify-between rounded-md border border-border bg-surface">
         <button
           type="button"
           onClick={() => change(-1)}
