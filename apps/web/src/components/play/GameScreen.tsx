@@ -429,6 +429,7 @@ function Game({ ctx, saved, index }: { ctx: BuilderContext; saved: SavedGame; in
             list={setup.opponentList}
             index={theirs}
             now={theirNow}
+            alive={theirAlive}
             name={opp}
             theirTurn={theirTurn}
             phase={phase}
@@ -1079,6 +1080,7 @@ function Opponent({
   list,
   index,
   now,
+  alive,
   name,
   theirTurn,
   phase,
@@ -1089,6 +1091,7 @@ function Opponent({
   list: ListSnapshot;
   index: PlayIndex | null;
   now: { section: PlaySection; abilities: PlayAbility[] }[];
+  alive: (unitId: string) => boolean;
   name: string;
   theirTurn: boolean | null;
   phase: Phase;
@@ -1099,9 +1102,12 @@ function Opponent({
   const [view, setView] = useState<OpponentView>('now');
   if (!index) return <p className="text-muted">Loading {name}&apos;s army…</p>;
 
+  // Like your own tabs: a lore no one of theirs can cast or chant (prayers with no Priest left)
+  // isn't listed.
   const army = index.sections
-    .filter((s) => s.kind === 'army' && s.abilities.length)
-    .map((s) => ({ section: s, abilities: s.abilities }));
+    .filter((s) => s.kind === 'army')
+    .map((s) => ({ section: s, abilities: s.abilities.filter((a) => canUse(index, a, alive)) }))
+    .filter((x) => x.abilities.length);
   const count = now.reduce((n, x) => n + x.abilities.length, 0);
   // "during deployment", "at the end of their turn", "in the hero phase of your turn".
   const whose = theirTurn === null ? '' : theirTurn ? 'their turn' : 'your turn';

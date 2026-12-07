@@ -24,6 +24,7 @@ import {
   canUse,
   coveredBy,
   friendlyNeeds,
+  knownTail,
   rageUseOf,
   reactionSlots,
   shownIn,
@@ -231,6 +232,76 @@ describe.skipIf(!hasData)('play mode (generated data)', () => {
     expect(canUse(p, core('Banish Manifestation'), all)).toBe(false);
     expect(canUse(p, core('Magical Intervention'), all)).toBe(false);
     expect(canUse(p, core('Sacred Rites'), all)).toBe(false);
+  });
+
+  /** A list of these units of an army, with these army-wide picks. */
+  const listOf = (a: Army, units: Army['units'], picks: string[][], unitPicks: string[][] = []) =>
+    ({
+      listId: 'x',
+      name: 'x',
+      armyId: a.id,
+      armySlug: a.slug,
+      parentSlug: a.parent,
+      armyName: a.name,
+      battlePackId: '',
+      battlePackName: '',
+      points: 0,
+      picks,
+      renown: [],
+      units: units.map((u, i) => ({
+        id: `u${i}`,
+        entryId: u.id,
+        name: u.name,
+        armySlug: a.slug,
+        models: 1,
+        general: false,
+        force: '',
+        picks: i === 0 ? unitPicks : [],
+      })),
+    }) satisfies ListSnapshot;
+
+  it("hides every army's prayer lores when the list has no Priest", () => {
+    const shown: string[] = [];
+    for (const a of armies.values()) {
+      if (!a.prayerLores.length) continue;
+      const units = a.units.filter(
+        (u) => !/^Anvil of Apotheosis/.test(u.name) && !u.keywords.some((k) => /priest/i.test(k)),
+      );
+      const p = playIndex(
+        listOf(
+          a,
+          units,
+          a.prayerLores.map((o) => [o.id]),
+        ),
+      );
+      for (const s of p.sections)
+        if (s.id.startsWith('option:'))
+          for (const x of s.abilities)
+            if (canUse(p, x, () => true)) shown.push(`${a.name}: ${x.ability.name}`);
+    }
+    expect(shown).toEqual([]);
+  });
+
+  it('gives a keyword from an enhancement to its bearer only', () => {
+    const a = armies.get('sons-of-behemat')!;
+    const lantern = a.enhancements
+      .flatMap((t) => t.groups.flatMap((g) => g.options))
+      .find((o) => o.name === 'Glowy Lantern')!;
+    const gargants = a.units.filter((u) => /^(Warstomper|Gatebreaker) Mega-Gargant$/.test(u.name));
+    expect(gargants).toHaveLength(2);
+    const list = listOf(
+      a,
+      gargants,
+      a.prayerLores.map((o) => [o.id]),
+      [[lantern.id]],
+    );
+    const p = playIndex(list);
+    const prayer = p.sections.find((s) => s.id.startsWith('option:'))!.abilities[0]!;
+    expect(canUse(p, prayer, () => true)).toBe(true);
+    // The bearer destroyed: no one else can chant.
+    expect(canUse(p, prayer, (id) => id !== 'u0')).toBe(false);
+    expect(knownTail('Drothkeepers Priest', new Set(['PRIEST']))).toBe('Priest');
+    expect(knownTail('Drothkeepers', new Set(['PRIEST']))).toBeNull();
   });
 
   it('puts every ability of every army somewhere: a phase, Reactions or Passives', () => {

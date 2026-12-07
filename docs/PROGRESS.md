@@ -12,7 +12,8 @@ Phase 5 (play mode) slice 1 is built: `/play` (battle view + game tracker), see 
 mode" below. Slice 2a (swapping lists: QR code, share menu, the opponent's list kept in a game)
 is built (session 9), committed and pushed (`926639b`). Slice 2b (Opponent tab: their
 abilities this phase, army rules, units; their battle tactics on Score) is built (session 10), committed and pushed (`88bd79f`). The General's Handbook 2026-27 fury level / rage dice rules are on the rules page
-and tracked in play mode (session 7).**
+and tracked in play mode (session 7). Session 12 (prayers no Priest can chant left out of the
+Opponent tab's Army rules, and two keyword gaps) is committed and pushed.**
 Drag-and-drop is committed and pushed (`62653ba`). Play mode slice 1 is committed and pushed
 (2026-12-05). Fury and rage dice (session 7) and Ignite Fury + reactions by phase (session 8) are committed and pushed. CI / GitHub Pages runs since `3a02cf9` (passed) weren't checked (no `gh` CLI on
 this machine). Nothing is half-finished.
@@ -328,6 +329,19 @@ Design: `docs/PLAY.md`. Everything is free; nothing is behind a paywall (user, 2
   during research (stored only in that browser's local storage). Harmless; delete them if you like.
 
 ## Session log
+
+### 2026-12-08: Session 12 (prayers with no Priest)
+
+- Reported: prayers showed for a list with no Priest. Your own tabs already hid them (`canUse`),
+  but the Opponent tab's **Army rules** listed every picked lore unfiltered. It now hides what no
+  unit of theirs left on the battlefield can use (prayers with no Priest, spells with no Wizard).
+- A keyword an enhancement gives (Sons of Behemat Glowy Lantern: Wizard or Priest) now goes to its
+  bearer only, not every unit, so prayers leave once the bearer is destroyed.
+- A faction name we don't know in front of a known keyword (Lofnir Drothkeepers' "Drothkeepers
+  Priest", "Fyreslayers Priest": the army was renamed upstream) now still needs a Priest
+  (`knownTail`); before, the unknown name switched the check off.
+- Tests: no army's prayer lore shows without a Priest (all armies); Glowy Lantern bearer only.
+  110 pass. Checked in the preview with a priest-less Stormcast list on both sides.
 
 ### 2026-12-06: Session 11 (play mode header on phones)
 

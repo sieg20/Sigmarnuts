@@ -247,6 +247,16 @@ export function canUse(index: PlayIndex, p: PlayAbility, alive: (unitId: string)
   return false;
 }
 
+/** The longest end of a phrase made of known keywords: "Drothkeepers Priest" -> "Priest". */
+export function knownTail(phrase: string, keywords: Set<string>): string | null {
+  const words = phrase.split(/\s+/).filter(Boolean);
+  for (let i = 0; i < words.length; i++) {
+    const tail = words.slice(i).join(' ');
+    if (coveredBy(tail, keywords)) return tail;
+  }
+  return null;
+}
+
 function playAbility(a: Ability, sectionId: string, from?: string): PlayAbility {
   const { limit, army } = limitOf(a);
   const cost = a.cost ? Number.parseInt(a.cost, 10) : undefined;
@@ -409,38 +419,56 @@ export function buildPlayIndex(list: ListSnapshot, armies: Army[], core: Core): 
 
   // Keywords: each unit's warscroll keywords and name, plus any keyword an ability in the army
   // can give ("this unit has the **^^Pledged to Khorne^^** keyword"), since we can't tell who
-  // will get it.
+  // will get it. An enhancement only gives it to its bearer (Glowy Lantern: "pick either the
+  // **^^Wizard (1)^^** or **^^Priest (1)^^** keyword").
   const all = sections.flatMap((s) => s.abilities);
   // The army's own name counts too: a Lethis prayer needs a "Lethis Priest", but the Army of
   // Renown's priest warscroll doesn't carry LETHIS.
   const granted = new Set<string>(
     [list.armyName, ...list.armyName.split(' - ')].map((n) => n.trim().toUpperCase()),
   );
+  const grantedTo = new Map<string, Set<string>>();
   for (const p of all) {
     const text = p.ability.effect ?? '';
-    if (/keyword/i.test(text))
-      for (const m of text.matchAll(/\^\^([^^]+)\^\^/g)) granted.add(normKeyword(m[1]!));
+    if (!/keyword/i.test(text)) continue;
+    const bearer = p.from && p.sectionId.startsWith('unit:') ? p.sectionId.slice(5) : null;
+    const into = bearer
+      ? (grantedTo.get(bearer) ?? grantedTo.set(bearer, new Set()).get(bearer)!)
+      : granted;
+    for (const m of text.matchAll(/\^\^([^^]+)\^\^/g)) into.add(normKeyword(m[1]!));
   }
-  const keywordsOf = (u: Unit) =>
-    new Set([...u.keywords.map(normKeyword), normKeyword(u.name), ...granted]);
+  const keywordsOf = (u: Unit, id?: string) =>
+    new Set([
+      ...u.keywords.map(normKeyword),
+      normKeyword(u.name),
+      ...granted,
+      ...((id && grantedTo.get(id)) || []),
+    ]);
   const vocabulary = new Set(granted);
   for (const u of units.values()) for (const k of keywordsOf(u)) vocabulary.add(k);
+  for (const ks of grantedTo.values()) for (const k of ks) vocabulary.add(k);
 
   const keywords = new Map<string, Set<string>>();
   for (const u of list.units) {
     const w = units.get(u.entryId);
     // No warscroll, or a hero built on the Anvil of Apotheosis (its keywords are picks we don't
     // read): assume it could be anyone.
-    keywords.set(u.id, w && !/^Anvil of Apotheosis/i.test(w.name) ? keywordsOf(w) : vocabulary);
+    keywords.set(
+      u.id,
+      w && !/^Anvil of Apotheosis/i.test(w.name) ? keywordsOf(w, u.id) : vocabulary,
+    );
   }
   for (const [id, w] of summonable) keywords.set(id, keywordsOf(w));
 
   // What each ability needs, when every keyword it names is one we know (a typo or an unusual
-  // phrase upstream mustn't hide an ability).
+  // phrase upstream mustn't hide an ability). A name we don't know in front of keywords we do
+  // ("**^^Drothkeepers Priest^^**", the army renamed upstream) still needs the rest: a Priest.
   for (const p of all) {
-    const needs = friendlyNeeds(p.ability.declare || p.ability.usedBy || '');
-    if (needs && needs.every((alt) => alt.every((phrase) => coveredBy(phrase, vocabulary))))
-      p.needs = needs;
+    const needs = friendlyNeeds(p.ability.declare || p.ability.usedBy || '')?.map((alt) =>
+      alt.map((phrase) => knownTail(phrase, vocabulary)),
+    );
+    if (needs?.every((alt) => alt.every((phrase) => phrase !== null)))
+      p.needs = needs as string[][];
   }
 
   if (fury)
